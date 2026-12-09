@@ -198,6 +198,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private int deviceScroll;
     private int memberScroll;
     private boolean creating;
+    private boolean browsing;
     private boolean deleteArmed;
     private String name = "";
     private int colorIndex;
@@ -270,9 +271,11 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         }
         if (linked == -1) {
             loadedId = -1;
+            browsing = false;
         } else if (linkedEntry() != null) {
             loadedId = linked;
             creating = false;
+            browsing = false;
             loadNetworkFields();
         }
     }
@@ -281,14 +284,14 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         if (tab != TAB_SETTINGS || !isCore() || unlocking != -1) {
             return false;
         }
-        return linkedId() == -1 ? creating : canManage();
+        return linkedId() == -1 || browsing ? creating : canManage();
     }
 
     private boolean networkListView() {
         if (tab == TAB_NETWORK) {
             return !isCore();
         }
-        return tab == TAB_SETTINGS && isCore() && linkedId() == -1 && !creating;
+        return tab == TAB_SETTINGS && isCore() && (linkedId() == -1 || browsing) && !creating;
     }
 
     private boolean unlockView() {
@@ -335,6 +338,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private void selectTab(int selected) {
         tab = selected;
         creating = false;
+        browsing = false;
         deleteArmed = false;
         editing = null;
         unlocking = -1;
@@ -515,10 +519,16 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             graphics.text(font, Component.literal(count), countX, y + 4, DIM, false);
             graphics.fill(right - 8, y + 5, right - 4, y + 9, entry.online() ? ONLINE : OFFLINE);
         }
-        if (core) {
+        if (!core) {
+            if (linked != -1 && canUse()) {
+                drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
+            }
+        } else if (linked == -1) {
             drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.core.new"), TEXT, true, mouseX, mouseY);
-        } else if (linked != -1 && canUse()) {
-            drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
+        } else {
+            drawButton(graphics, SLOT_X[0], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.core.new"), TEXT, true, mouseX, mouseY);
+            drawButton(graphics, SLOT_X[1], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
+            drawButton(graphics, SLOT_X[2], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.core.back"), TEXT, true, mouseX, mouseY);
         }
     }
 
@@ -550,7 +560,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     private void drawCoreSettings(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (linkedId() == -1) {
+        if (linkedId() == -1 || browsing) {
             drawNetworkView(graphics, mouseX, mouseY);
             return;
         }
@@ -570,7 +580,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         NetworkEntry entry = linkedEntry();
         boolean owner = entry != null && entry.isOwner();
         drawButton(graphics, SLOT_X[0], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.core.save"), TEXT, true, mouseX, mouseY);
-        drawButton(graphics, SLOT_X[1], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
+        drawButton(graphics, SLOT_X[1], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.core.networks"), TEXT, true, mouseX, mouseY);
         Component delete = Component.translatable(deleteArmed ? "gui.wpn.core.confirm_delete" : "gui.wpn.core.delete");
         drawButton(graphics, SLOT_X[2], SLOT_BUTTON_WIDTH, delete, DANGER, owner, mouseX, mouseY);
     }
@@ -1153,23 +1163,21 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 }
                 updateBoxes();
                 playClick();
+            } else if (isCore() && entry.id() == linkedId()) {
+                closeBrowser();
             } else {
                 press(DeviceMenu.BUTTON_LINK + entry.id());
             }
             return true;
         }
+        if (isCore() && linkedId() != -1) {
+            return clickBrowseButtons(x, y);
+        }
         if (!isOver(x, y, BUTTON_CENTER_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
             return false;
         }
         if (isCore()) {
-            creating = true;
-            name = "";
-            colorIndex = 0;
-            if (nameBox != null) {
-                nameBox.setValue("");
-            }
-            updateBoxes();
-            playClick();
+            startCreate();
             return true;
         }
         if (linkedId() != -1 && canUse()) {
@@ -1177,6 +1185,40 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             return true;
         }
         return false;
+    }
+
+    private boolean clickBrowseButtons(double x, double y) {
+        if (isOver(x, y, SLOT_X[0], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            startCreate();
+            return true;
+        }
+        if (isOver(x, y, SLOT_X[1], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            press(DeviceMenu.BUTTON_UNLINK);
+            return true;
+        }
+        if (isOver(x, y, SLOT_X[2], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            closeBrowser();
+            return true;
+        }
+        return false;
+    }
+
+    private void startCreate() {
+        creating = true;
+        name = "";
+        colorIndex = 0;
+        if (nameBox != null) {
+            nameBox.setValue("");
+        }
+        updateBoxes();
+        playClick();
+    }
+
+    private void closeBrowser() {
+        browsing = false;
+        loadNetworkFields();
+        updateBoxes();
+        playClick();
     }
 
     private boolean clickUnlock(double x, double y) {
@@ -1211,7 +1253,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     private boolean clickCoreSettings(double mouseX, double mouseY, double x, double y, boolean armed) {
-        if (linkedId() == -1) {
+        if (linkedId() == -1 || browsing) {
             return clickNetworkView(mouseX, mouseY, x, y);
         }
         if (!canManage()) {
@@ -1229,7 +1271,10 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             return true;
         }
         if (isOver(x, y, SLOT_X[1], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
-            press(DeviceMenu.BUTTON_UNLINK);
+            browsing = true;
+            scroll = 0;
+            updateBoxes();
+            playClick();
             return true;
         }
         NetworkEntry entry = linkedEntry();

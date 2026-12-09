@@ -118,5 +118,7 @@
   "gui.wpn.area.targets": "Targets",
   "gui.wpn.area.count": "%s / %s",
   "gui.wpn.devices.targets": "Targets: %s",
-  "gui.wpn.devices.area": "Area: D%s U%s N%s S%s W%s E%s"
+  "gui.wpn.devices.area": "Area: D%s U%s N%s S%s W%s E%s",
+  "gui.wpn.core.networks": "Networks",
+  "gui.wpn.core.back": "Back"
 }
