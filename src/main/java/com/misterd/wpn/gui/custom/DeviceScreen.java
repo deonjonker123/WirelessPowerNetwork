@@ -7,12 +7,17 @@ import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
 import com.misterd.wpn.config.WPNConfig;
 import com.misterd.wpn.network.DeviceEntry;
+import com.misterd.wpn.network.MemberEntry;
 import com.misterd.wpn.network.NetworkData;
 import com.misterd.wpn.network.NetworkEntry;
 import com.misterd.wpn.network.NetworkStats;
 import com.misterd.wpn.network.WPNNetwork;
+import com.misterd.wpn.packet.AddMemberPayload;
 import com.misterd.wpn.packet.CreateNetworkPayload;
 import com.misterd.wpn.packet.DeviceActionPayload;
+import com.misterd.wpn.packet.MemberActionPayload;
+import com.misterd.wpn.packet.PasswordPayload;
+import com.misterd.wpn.packet.UnlockPayload;
 import com.misterd.wpn.packet.UpdateNetworkPayload;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -58,8 +63,9 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int TAB_OVERVIEW = 2;
     private static final int TAB_DEVICES = 3;
     private static final int TAB_CHARGING = 4;
-    private static final int[] TAB_ICON_U = {20, 0, 40, 80, 120};
-    private static final String[] TAB_KEYS = {"gui.wpn.tab.network", "gui.wpn.tab.settings", "gui.wpn.tab.overview", "gui.wpn.tab.devices", "gui.wpn.tab.charging"};
+    private static final int TAB_MEMBERS = 5;
+    private static final int[] TAB_ICON_U = {20, 0, 40, 80, 120, 60};
+    private static final String[] TAB_KEYS = {"gui.wpn.tab.network", "gui.wpn.tab.settings", "gui.wpn.tab.overview", "gui.wpn.tab.devices", "gui.wpn.tab.charging", "gui.wpn.tab.members"};
     private static final int TAB_INSET = 4;
     private static final int TAB_SIZE = 20;
     private static final int TAB_STEP = 22;
@@ -87,10 +93,13 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int BUTTON_HEIGHT = 14;
     private static final int BUTTON_V = 17;
     private static final int BUTTON_HOVER_V = 31;
+    private static final int BUTTON_CAP = 2;
     private static final int BUTTON_Y = 100;
     private static final int BUTTON_CENTER_X = 56;
     private static final int BUTTON_LEFT_X = 20;
     private static final int BUTTON_RIGHT_X = 92;
+    private static final int SLOT_BUTTON_WIDTH = 52;
+    private static final int[] SLOT_X = {8, 62, 116};
     private static final int SMALL_SIZE = 12;
     private static final int PLUS_U = 0;
     private static final int MINUS_U = 12;
@@ -116,6 +125,14 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int STORED_LABEL_Y = 38;
     private static final int STORED_AMOUNT_Y = 61;
     private static final int INFO_Y = 100;
+    private static final int SECURITY_Y = 19;
+    private static final int PASSWORD_Y = 34;
+    private static final int MEMBER_TOP = 34;
+    private static final int MEMBER_TOP_ENCRYPTED = 50;
+    private static final int MEMBER_BOTTOM = 97;
+    private static final int ADD_Y = 100;
+    private static final String[] SECURITY_KEYS = {"gui.wpn.security.public", "gui.wpn.security.private", "gui.wpn.security.encrypted"};
+    private static final String[] ROLE_KEYS = {"gui.wpn.role.owner", "gui.wpn.role.admin", "gui.wpn.role.user", "gui.wpn.role.none"};
     private static final int CHARGE_ENABLED_Y = 8;
     private static final int[] CHARGE_SLOT_Y = {28, 42, 56, 70};
     private static final String[] CHARGE_SLOT_KEYS = {"gui.wpn.charging.hotbar", "gui.wpn.charging.inventory", "gui.wpn.charging.armor", "gui.wpn.charging.offhand"};
@@ -141,6 +158,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int SWATCH_SIZE = 14;
     private static final int SWATCH_STEP = 20;
     private static final int SWATCH_COLUMNS = 8;
+    private static final int UNLOCK_WAIT_TICKS = 20;
     private static final int[] PRESETS = {
             0xE53935, 0xFB8C00, 0xFDD835, 0x7CB342, 0x43A047, 0x26A69A, 0x00ACC1, 0x1E88E5,
             0x3949AB, 0x8E24AA, 0xAB47BC, 0xD81B60, 0xFF7043, 0x6D4C41, 0x90A4AE, 0xF5F5F5};
@@ -163,48 +181,118 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int TAB_HOVER = 0x20FFFFFF;
 
     private @Nullable EditBox nameBox;
+    private @Nullable EditBox passwordBox;
+    private @Nullable EditBox addBox;
     private @Nullable DeviceEntry editing;
     private int tab = TAB_SETTINGS;
     private int scroll;
     private int deviceScroll;
+    private int memberScroll;
     private boolean creating;
     private boolean deleteArmed;
     private String name = "";
     private int colorIndex;
     private int customColor;
+    private int loadedId = -2;
+    private int unlocking = -1;
+    private int unlockWait;
+    private boolean unlockFailed;
 
     public DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, GUI_WIDTH, GUI_HEIGHT);
-        if (isCore()) {
-            loadNetworkFields();
-        }
     }
 
     @Override
     protected void init() {
         super.init();
         this.topPos = Math.max(TITLE_BAR_HEIGHT, (this.height - this.imageHeight + TITLE_BAR_HEIGHT) / 2);
-        nameBox = new EditBox(font, leftPos + NAME_X + 4, topPos + NAME_Y + 3, NAME_WIDTH - 8, 10, Component.translatable("gui.wpn.core.name"));
-        nameBox.setBordered(false);
-        nameBox.setTextShadow(false);
-        nameBox.setMaxLength(NetworkData.MAX_NAME_LENGTH);
-        nameBox.setTextColor(TEXT);
+        nameBox = createBox(NetworkData.MAX_NAME_LENGTH, Component.translatable("gui.wpn.core.name"));
         nameBox.setValue(name);
         nameBox.setResponder(text -> name = text);
-        addRenderableWidget(nameBox);
-        updateNameBox();
+        passwordBox = createBox(NetworkData.MAX_PASSWORD_LENGTH, Component.translatable("gui.wpn.members.password"));
+        addBox = createBox(NetworkData.MAX_PLAYER_NAME_LENGTH, Component.translatable("gui.wpn.members.add"));
+        updateBoxes();
     }
 
-    private boolean editingName() {
-        return creating || (tab == TAB_SETTINGS && isCore() && linkedId() != -1);
+    private EditBox createBox(int maxLength, Component message) {
+        EditBox box = new EditBox(font, leftPos + NAME_X + 4, topPos + NAME_Y + 3, NAME_WIDTH - 8, 10, message);
+        box.setBordered(false);
+        box.setTextShadow(false);
+        box.setMaxLength(maxLength);
+        box.setTextColor(TEXT);
+        box.visible = false;
+        addRenderableWidget(box);
+        return box;
     }
 
-    private void updateNameBox() {
-        if (nameBox != null) {
-            boolean show = editingName();
-            nameBox.visible = show;
-            nameBox.setFocused(show);
+    private void updateBoxes() {
+        syncLinked();
+        boolean unlockView = unlockView();
+        place(nameBox, nameVisible(), NAME_X, NAME_Y, true);
+        place(passwordBox, unlockView || passwordVisible(), NAME_X, unlockView ? NAME_Y : PASSWORD_Y, unlockView);
+        place(addBox, membersManaged(), NAME_X, ADD_Y, false);
+    }
+
+    private void place(@Nullable EditBox box, boolean visible, int x, int y, boolean focus) {
+        if (box == null) {
+            return;
         }
+        box.setX(leftPos + x + 4);
+        box.setY(topPos + y + 3);
+        if (box.visible == visible) {
+            return;
+        }
+        box.visible = visible;
+        if (visible && focus) {
+            setFocused(box);
+        } else if (!visible && getFocused() == box) {
+            setFocused(null);
+        }
+    }
+
+    private void syncLinked() {
+        int linked = linkedId();
+        if (unlocking != -1 && linked == unlocking) {
+            unlocking = -1;
+            unlockWait = 0;
+        }
+        if (!isCore() || linked == loadedId) {
+            return;
+        }
+        if (linked == -1) {
+            loadedId = -1;
+        } else if (linkedEntry() != null) {
+            loadedId = linked;
+            creating = false;
+            loadNetworkFields();
+        }
+    }
+
+    private boolean nameVisible() {
+        if (tab != TAB_SETTINGS || !isCore() || unlocking != -1) {
+            return false;
+        }
+        return linkedId() == -1 ? creating : canManage();
+    }
+
+    private boolean networkListView() {
+        if (tab == TAB_NETWORK) {
+            return !isCore();
+        }
+        return tab == TAB_SETTINGS && isCore() && linkedId() == -1 && !creating;
+    }
+
+    private boolean unlockView() {
+        return unlocking != -1 && networkListView();
+    }
+
+    private boolean passwordVisible() {
+        NetworkEntry entry = linkedEntry();
+        return membersManaged() && entry != null && entry.security() == WPNNetwork.SECURITY_ENCRYPTED;
+    }
+
+    private boolean membersManaged() {
+        return tab == TAB_MEMBERS && canManage();
     }
 
     private boolean isCore() {
@@ -215,8 +303,21 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         return menu.device() instanceof BatteryBlockEntity;
     }
 
+    private boolean canManage() {
+        NetworkEntry entry = linkedEntry();
+        return entry != null && entry.canManage();
+    }
+
+    private boolean canUse() {
+        if (linkedId() == -1) {
+            return true;
+        }
+        NetworkEntry entry = linkedEntry();
+        return entry != null && entry.canAccess();
+    }
+
     private int[] tabs() {
-        return isCore() ? new int[]{TAB_SETTINGS, TAB_NETWORK, TAB_OVERVIEW, TAB_DEVICES, TAB_CHARGING} : new int[]{TAB_SETTINGS, TAB_NETWORK};
+        return isCore() ? new int[]{TAB_SETTINGS, TAB_OVERVIEW, TAB_DEVICES, TAB_MEMBERS, TAB_CHARGING} : new int[]{TAB_SETTINGS, TAB_NETWORK};
     }
 
     private void selectTab(int selected) {
@@ -224,10 +325,11 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         creating = false;
         deleteArmed = false;
         editing = null;
+        unlocking = -1;
         if (selected == TAB_SETTINGS && isCore()) {
             loadNetworkFields();
         }
-        updateNameBox();
+        updateBoxes();
     }
 
     private void loadNetworkFields() {
@@ -249,7 +351,16 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (unlockWait > 0 && --unlockWait == 0 && unlocking != -1) {
+            unlockFailed = true;
+        }
+    }
+
+    @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        updateBoxes();
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         drawPanel(graphics, mouseX, mouseY);
         graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + (imageWidth - TITLE_BAR_WIDTH) / 2, topPos - TITLE_BAR_HEIGHT, 0, 0, TITLE_BAR_WIDTH, TITLE_BAR_HEIGHT, 256, 256);
@@ -262,23 +373,43 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                     drawSettings(graphics);
                 }
             }
+            case TAB_NETWORK -> drawNetworkView(graphics, mouseX, mouseY);
             case TAB_OVERVIEW -> drawOverview(graphics, mouseX, mouseY);
             case TAB_DEVICES -> {
+                if (!gate(graphics)) {
+                    return;
+                }
                 if (editingEntry() != null) {
                     drawEditor(graphics, mouseX, mouseY);
                 } else {
                     drawDevices(graphics, mouseX, mouseY);
                 }
             }
-            case TAB_CHARGING -> drawCharging(graphics);
-            default -> {
-                if (creating) {
-                    drawCreate(graphics, mouseX, mouseY);
-                } else {
-                    drawNetworks(graphics, mouseX, mouseY);
+            case TAB_MEMBERS -> drawMembers(graphics, mouseX, mouseY);
+            case TAB_CHARGING -> {
+                if (gate(graphics)) {
+                    drawCharging(graphics);
                 }
             }
+            default -> {
+            }
         }
+    }
+
+    private boolean gate(GuiGraphicsExtractor graphics) {
+        if (linkedId() == -1) {
+            drawNotice(graphics, "gui.wpn.core.no_network");
+            return false;
+        }
+        if (linkedEntry() == null) {
+            drawNotice(graphics, "gui.wpn.core.no_access");
+            return false;
+        }
+        if (!canManage()) {
+            drawNotice(graphics, "gui.wpn.core.no_permission");
+            return false;
+        }
+        return true;
     }
 
     private void drawPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -306,17 +437,48 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         }
     }
 
+    private void drawWell(GuiGraphicsExtractor graphics, int top, int height) {
+        int x = leftPos + WELL_X;
+        int y = topPos + top;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, x, y, WELL_U, WELL_V, WELL_WIDTH, height - 1, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, x, y + height - 1, WELL_U, WELL_V + WELL_HEIGHT - 1, WELL_WIDTH, 1, 256, 256);
+    }
+
+    private void drawField(GuiGraphicsExtractor graphics, int y, @Nullable EditBox box, Component hint) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + NAME_X, topPos + y, NAME_U, NAME_V, NAME_WIDTH, NAME_HEIGHT, 256, 256);
+        if (box != null && box.getValue().isEmpty()) {
+            graphics.text(font, hint, leftPos + NAME_X + 4, topPos + y + 3, DIM, false);
+        }
+    }
+
+    private void drawNetworkView(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (unlockView()) {
+            drawUnlock(graphics, mouseX, mouseY);
+        } else if (creating) {
+            drawCreate(graphics, mouseX, mouseY);
+        } else {
+            drawNetworks(graphics, mouseX, mouseY);
+        }
+    }
+
+    private List<NetworkEntry> visibleNetworks() {
+        if (!isCore()) {
+            return menu.networks();
+        }
+        return menu.networks().stream().filter(NetworkEntry::canManage).toList();
+    }
+
     private void drawNetworks(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         boolean core = isCore();
         graphics.text(font, Component.translatable("gui.wpn.network.title"), leftPos + WELL_X + 1, topPos + HEADER_Y, DIM, false);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + WELL_X, topPos + WELL_Y, WELL_U, WELL_V, WELL_WIDTH, WELL_HEIGHT, 256, 256);
-        List<NetworkEntry> networks = menu.networks();
+        drawWell(graphics, WELL_Y, WELL_HEIGHT);
+        List<NetworkEntry> networks = visibleNetworks();
         int linked = linkedId();
         if (networks.isEmpty()) {
             Component text = Component.translatable(core ? "gui.wpn.network.empty_core" : "gui.wpn.network.empty");
             graphics.text(font, text, leftPos + (imageWidth - font.width(text)) / 2, topPos + WELL_Y + WELL_HEIGHT / 2 - 4, DIM, false);
         }
-        int hovered = rowAt(mouseX, mouseY, scroll, networks.size());
+        int hovered = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, scroll, networks.size());
         int left = leftPos + WELL_X + 1;
         int right = leftPos + WELL_X + WELL_WIDTH - 1;
         for (int i = 0; i < VISIBLE_ROWS && scroll + i < networks.size(); i++) {
@@ -330,40 +492,74 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             graphics.fill(left, y, left + 3, y + ROW_HEIGHT, ARGB.opaque(entry.color()));
             String count = String.valueOf(entry.devices());
             int countX = right - 12 - font.width(count);
-            String shown = font.plainSubstrByWidth(entry.name(), countX - left - 12);
-            graphics.text(font, Component.literal(shown), left + 7, y + 4, TEXT, false);
+            int nameRight = countX;
+            if (entry.security() == WPNNetwork.SECURITY_ENCRYPTED) {
+                nameRight = countX - 10;
+                drawLock(graphics, nameRight + 1, y + 3, entry.locked() ? TEXT : DIM);
+            }
+            String shown = font.plainSubstrByWidth(entry.name(), nameRight - left - 10);
+            graphics.text(font, Component.literal(shown), left + 7, y + 4, entry.locked() ? DIM : TEXT, false);
             graphics.text(font, Component.literal(count), countX, y + 4, DIM, false);
             graphics.fill(right - 8, y + 5, right - 4, y + 9, entry.online() ? ONLINE : OFFLINE);
         }
         if (core) {
-            drawButton(graphics, BUTTON_LEFT_X, Component.translatable("gui.wpn.core.new"), TEXT, mouseX, mouseY);
-            if (linked != -1) {
-                drawButton(graphics, BUTTON_RIGHT_X, Component.translatable("gui.wpn.network.unlink"), TEXT, mouseX, mouseY);
-            }
-        } else if (linked != -1) {
-            drawButton(graphics, BUTTON_CENTER_X, Component.translatable("gui.wpn.network.unlink"), TEXT, mouseX, mouseY);
+            drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.core.new"), TEXT, true, mouseX, mouseY);
+        } else if (linked != -1 && canUse()) {
+            drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
         }
+    }
+
+    private void drawLock(GuiGraphicsExtractor graphics, int x, int y, int color) {
+        graphics.fill(x + 2, y, x + 5, y + 1, color);
+        graphics.fill(x + 1, y + 1, x + 2, y + 4, color);
+        graphics.fill(x + 5, y + 1, x + 6, y + 4, color);
+        graphics.fill(x, y + 4, x + 7, y + 9, color);
+        graphics.fill(x + 3, y + 5, x + 4, y + 8, SWATCH_GAP);
+    }
+
+    private void drawUnlock(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        NetworkEntry target = entryById(unlocking);
+        Component header = Component.translatable("gui.wpn.network.unlock", target == null ? "" : target.name());
+        graphics.text(font, header, leftPos + NAME_X, topPos + NAME_Y - LABEL_OFFSET, DIM, false);
+        drawField(graphics, NAME_Y, passwordBox, Component.translatable("gui.wpn.members.password"));
+        if (unlockFailed) {
+            Component wrong = Component.translatable("gui.wpn.network.wrong_password");
+            graphics.text(font, wrong, leftPos + (imageWidth - font.width(wrong)) / 2, topPos + NAME_Y + NAME_HEIGHT + 8, DANGER, false);
+        }
+        drawButton(graphics, BUTTON_LEFT_X, BUTTON_WIDTH, Component.translatable("gui.wpn.network.join"), TEXT, true, mouseX, mouseY);
+        drawButton(graphics, BUTTON_RIGHT_X, BUTTON_WIDTH, Component.translatable("gui.wpn.core.cancel"), TEXT, true, mouseX, mouseY);
     }
 
     private void drawCreate(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         drawNameAndColor(graphics);
-        drawButton(graphics, BUTTON_LEFT_X, Component.translatable("gui.wpn.core.create"), TEXT, mouseX, mouseY);
-        drawButton(graphics, BUTTON_RIGHT_X, Component.translatable("gui.wpn.core.cancel"), TEXT, mouseX, mouseY);
+        drawButton(graphics, BUTTON_LEFT_X, BUTTON_WIDTH, Component.translatable("gui.wpn.core.create"), TEXT, true, mouseX, mouseY);
+        drawButton(graphics, BUTTON_RIGHT_X, BUTTON_WIDTH, Component.translatable("gui.wpn.core.cancel"), TEXT, true, mouseX, mouseY);
     }
 
     private void drawCoreSettings(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (linkedId() == -1) {
+            drawNetworkView(graphics, mouseX, mouseY);
+            return;
+        }
+        if (linkedEntry() == null) {
+            drawNotice(graphics, "gui.wpn.core.no_access");
+            return;
+        }
+        if (!canManage()) {
+            drawNotice(graphics, "gui.wpn.core.no_permission");
+            return;
+        }
+        drawNameAndColor(graphics);
         DeviceBlockEntity device = menu.device();
         if (device != null) {
             drawToggle(graphics, Component.translatable("gui.wpn.device.chunk"), CORE_CHUNK_Y, device.isChunkLoading(), true);
         }
-        if (linkedId() == -1) {
-            drawNotice(graphics);
-            return;
-        }
-        drawNameAndColor(graphics);
-        drawButton(graphics, BUTTON_LEFT_X, Component.translatable("gui.wpn.core.save"), TEXT, mouseX, mouseY);
+        NetworkEntry entry = linkedEntry();
+        boolean owner = entry != null && entry.isOwner();
+        drawButton(graphics, SLOT_X[0], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.core.save"), TEXT, true, mouseX, mouseY);
+        drawButton(graphics, SLOT_X[1], SLOT_BUTTON_WIDTH, Component.translatable("gui.wpn.network.unlink"), TEXT, true, mouseX, mouseY);
         Component delete = Component.translatable(deleteArmed ? "gui.wpn.core.confirm_delete" : "gui.wpn.core.delete");
-        drawButton(graphics, BUTTON_RIGHT_X, delete, DANGER, mouseX, mouseY);
+        drawButton(graphics, SLOT_X[2], SLOT_BUTTON_WIDTH, delete, DANGER, owner, mouseX, mouseY);
     }
 
     private void drawNameAndColor(GuiGraphicsExtractor graphics) {
@@ -383,13 +579,17 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
 
     private void drawOverview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (linkedId() == -1) {
-            drawNotice(graphics);
+            drawNotice(graphics, "gui.wpn.core.no_network");
+            return;
+        }
+        if (linkedEntry() == null) {
+            drawNotice(graphics, "gui.wpn.core.no_access");
             return;
         }
         graphics.text(font, Component.translatable("gui.wpn.device.stored"), leftPos + WELL_X + 1, topPos + HEADER_Y, DIM, false);
         Component stored = Component.translatable("gui.wpn.energy.amount", compact(menu.energy()), compact(menu.capacity()));
         graphics.text(font, stored, leftPos + CONTENT_RIGHT - font.width(stored), topPos + HEADER_Y, TEXT, false);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + WELL_X, topPos + WELL_Y, WELL_U, WELL_V, WELL_WIDTH, WELL_HEIGHT, 256, 256);
+        drawWell(graphics, WELL_Y, WELL_HEIGHT);
         int left = leftPos + GRAPH_LEFT;
         int right = left + GRAPH_WIDTH;
         int top = topPos + GRAPH_TOP;
@@ -432,21 +632,17 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     private void drawDevices(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (linkedId() == -1) {
-            drawNotice(graphics);
-            return;
-        }
         List<DeviceEntry> devices = menu.devices();
         graphics.text(font, Component.translatable("gui.wpn.devices.title"), leftPos + WELL_X + 1, topPos + HEADER_Y, DIM, false);
         String total = String.valueOf(devices.size());
         graphics.text(font, Component.literal(total), leftPos + CONTENT_RIGHT - font.width(total), topPos + HEADER_Y, DIM, false);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + WELL_X, topPos + WELL_Y, WELL_U, WELL_V, WELL_WIDTH, WELL_HEIGHT, 256, 256);
+        drawWell(graphics, WELL_Y, WELL_HEIGHT);
         if (devices.isEmpty()) {
             Component text = Component.translatable("gui.wpn.devices.empty");
             graphics.text(font, text, leftPos + (imageWidth - font.width(text)) / 2, topPos + WELL_Y + WELL_HEIGHT / 2 - 4, DIM, false);
             return;
         }
-        int hovered = rowAt(mouseX, mouseY, deviceScroll, devices.size());
+        int hovered = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, deviceScroll, devices.size());
         int left = leftPos + WELL_X + 1;
         int right = leftPos + WELL_X + WELL_WIDTH - 1;
         for (int i = 0; i < VISIBLE_ROWS && deviceScroll + i < devices.size(); i++) {
@@ -485,13 +681,72 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             drawLimit(graphics, entry.limit(), entry.bypass());
         }
         drawToggle(graphics, Component.translatable("gui.wpn.device.chunk"), CHUNK_Y, entry.chunkLoading(), true);
-        drawButton(graphics, BUTTON_CENTER_X, Component.translatable("gui.wpn.devices.back"), TEXT, mouseX, mouseY);
+        drawButton(graphics, BUTTON_CENTER_X, BUTTON_WIDTH, Component.translatable("gui.wpn.devices.back"), TEXT, true, mouseX, mouseY);
+    }
+
+    private void drawMembers(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (linkedId() == -1) {
+            drawNotice(graphics, "gui.wpn.core.no_network");
+            return;
+        }
+        NetworkEntry entry = linkedEntry();
+        if (entry == null) {
+            drawNotice(graphics, "gui.wpn.core.no_access");
+            return;
+        }
+        boolean manage = entry.canManage();
+        drawStepper(graphics, Component.translatable("gui.wpn.members.security"), SECURITY_Y, Component.translatable(SECURITY_KEYS[entry.security()]));
+        if (!manage) {
+            graphics.fill(leftPos + STEPPER_LEFT, topPos + SECURITY_Y, leftPos + CONTENT_RIGHT, topPos + SECURITY_Y + SMALL_SIZE, TAB_DIM);
+        }
+        if (passwordVisible()) {
+            drawField(graphics, PASSWORD_Y, passwordBox, Component.translatable(entry.hasPassword() ? "gui.wpn.members.password_set" : "gui.wpn.members.password_none"));
+        }
+        int top = memberTop(entry);
+        int rows = memberRows(entry);
+        drawWell(graphics, top, MEMBER_BOTTOM - top);
+        List<MemberEntry> members = menu.members();
+        int hovered = rowAt(mouseX, mouseY, top, rows, memberScroll, members.size());
+        int left = leftPos + WELL_X + 1;
+        int right = leftPos + WELL_X + WELL_WIDTH - 1;
+        for (int i = 0; i < rows && memberScroll + i < members.size(); i++) {
+            MemberEntry member = members.get(memberScroll + i);
+            int y = topPos + top + 1 + i * ROW_HEIGHT;
+            if (memberScroll + i == hovered) {
+                graphics.fill(left, y, right, y + ROW_HEIGHT, ROW_HOVER);
+            }
+            Component role = Component.translatable(ROLE_KEYS[member.role()]);
+            int roleX = right - ROW_UNLINK_OFFSET - 4 - font.width(role);
+            String shown = font.plainSubstrByWidth(member.name().isEmpty() ? "?" : member.name(), roleX - left - 12);
+            graphics.text(font, Component.literal(shown), left + 7, y + 4, TEXT, false);
+            graphics.text(font, role, roleX, y + 4, member.role() == WPNNetwork.ROLE_USER ? DIM : TEXT, false);
+            if (canRemove(entry.role(), member.role())) {
+                drawRowIcon(graphics, right - ROW_UNLINK_OFFSET, y + 1, UNLINK_U, mouseX, mouseY);
+            }
+        }
+        if (manage) {
+            drawField(graphics, ADD_Y, addBox, Component.translatable("gui.wpn.members.add"));
+        }
+    }
+
+    private int memberTop(NetworkEntry entry) {
+        return entry.canManage() && entry.security() == WPNNetwork.SECURITY_ENCRYPTED ? MEMBER_TOP_ENCRYPTED : MEMBER_TOP;
+    }
+
+    private int memberRows(NetworkEntry entry) {
+        return (MEMBER_BOTTOM - memberTop(entry) - 2) / ROW_HEIGHT;
+    }
+
+    private static boolean canRemove(int viewer, int role) {
+        if (role == WPNNetwork.ROLE_OWNER || role == WPNNetwork.ROLE_NONE) {
+            return false;
+        }
+        return viewer == WPNNetwork.ROLE_OWNER || (viewer == WPNNetwork.ROLE_ADMIN && role == WPNNetwork.ROLE_USER);
     }
 
     private void drawCharging(GuiGraphicsExtractor graphics) {
         NetworkEntry entry = linkedEntry();
         if (entry == null) {
-            drawNotice(graphics);
             return;
         }
         boolean enabled = entry.charges(WPNNetwork.CHARGE_ENABLED);
@@ -504,14 +759,18 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         graphics.text(font, rate, leftPos + CONTENT_RIGHT - font.width(rate), topPos + INFO_Y, TEXT, false);
     }
 
-    private void drawNotice(GuiGraphicsExtractor graphics) {
-        Component text = Component.translatable("gui.wpn.core.no_network");
+    private void drawNotice(GuiGraphicsExtractor graphics, String key) {
+        Component text = Component.translatable(key);
         graphics.text(font, text, leftPos + (imageWidth - font.width(text)) / 2, topPos + imageHeight / 2 - 4, DIM, false);
     }
 
     private void drawSettings(GuiGraphicsExtractor graphics) {
         DeviceBlockEntity device = menu.device();
         if (device == null) {
+            return;
+        }
+        if (!canUse()) {
+            drawNotice(graphics, "gui.wpn.device.no_access");
             return;
         }
         drawStepper(graphics, Component.translatable("gui.wpn.device.priority"), PRIORITY_Y, Component.literal(String.valueOf(device.getPriority())));
@@ -562,10 +821,15 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         graphics.text(font, value, leftPos + STEPPER_FIELD_X + (STEPPER_FIELD_WIDTH - font.width(value)) / 2, topPos + y + 2, TEXT, false);
     }
 
-    private void drawButton(GuiGraphicsExtractor graphics, int x, Component label, int color, int mouseX, int mouseY) {
-        boolean over = isOver(mouseX - leftPos, mouseY - topPos, x, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + x, topPos + BUTTON_Y, 0, over ? BUTTON_HOVER_V : BUTTON_V, BUTTON_WIDTH, BUTTON_HEIGHT, 256, 256);
-        graphics.text(font, label, leftPos + x + (BUTTON_WIDTH - font.width(label)) / 2, topPos + BUTTON_Y + 3, color, false);
+    private void drawButton(GuiGraphicsExtractor graphics, int x, int width, Component label, int color, boolean enabled, int mouseX, int mouseY) {
+        boolean over = enabled && isOver(mouseX - leftPos, mouseY - topPos, x, BUTTON_Y, width, BUTTON_HEIGHT);
+        int v = over ? BUTTON_HOVER_V : BUTTON_V;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + x, topPos + BUTTON_Y, 0, v, width - BUTTON_CAP, BUTTON_HEIGHT, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + x + width - BUTTON_CAP, topPos + BUTTON_Y, BUTTON_WIDTH - BUTTON_CAP, v, BUTTON_CAP, BUTTON_HEIGHT, 256, 256);
+        graphics.text(font, label, leftPos + x + (width - font.width(label)) / 2, topPos + BUTTON_Y + 3, color, false);
+        if (!enabled) {
+            graphics.fill(leftPos + x, topPos + BUTTON_Y, leftPos + x + width, topPos + BUTTON_Y + BUTTON_HEIGHT, TAB_DIM);
+        }
     }
 
     @Override
@@ -591,12 +855,32 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         }
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
+        if (tab == TAB_SETTINGS && !isCore() && canUse()) {
+            DeviceBlockEntity device = menu.device();
+            if (device != null) {
+                List<Component> stepper = stepperTooltip(x, y, true, device.maxLimit() > 0, device.isBypassLimit());
+                if (!stepper.isEmpty()) {
+                    return stepper;
+                }
+            }
+        }
+        if (networkListView() && !unlockView() && !creating) {
+            List<NetworkEntry> networks = visibleNetworks();
+            int row = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, scroll, networks.size());
+            if (row >= 0 && networks.get(row).locked()) {
+                return List.of(Component.translatable("gui.wpn.network.locked"));
+            }
+        }
         Component exact = Component.translatable("gui.wpn.energy.amount", format(menu.energy()), format(menu.capacity()));
-        if (tab == TAB_SETTINGS && isBattery() && isOver(x, y, BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)) {
+        if (tab == TAB_SETTINGS && isBattery() && canUse() && isOver(x, y, BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT)) {
             return List.of(exact);
         }
-        if (linkedId() == -1) {
+        NetworkEntry linked = linkedEntry();
+        if (linked == null) {
             return List.of();
+        }
+        if (tab == TAB_MEMBERS) {
+            return membersTooltip(mouseX, mouseY, x, y, linked);
         }
         if (tab == TAB_OVERVIEW) {
             if (isOver(x, y, BAR_X, OVERVIEW_BAR_Y, BAR_WIDTH, BAR_HEIGHT)) {
@@ -613,9 +897,13 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                         Component.translatable("gui.wpn.overview.ago", String.format("%.1f", seconds)).withColor(DIM));
             }
         }
-        if (tab == TAB_DEVICES && editingEntry() == null) {
+        if (tab == TAB_DEVICES && linked.canManage()) {
+            DeviceEntry entry = editingEntry();
+            if (entry != null) {
+                return stepperTooltip(x, y, entry.type() != DeviceEntry.CORE, entry.maxLimit() > 0, entry.bypass());
+            }
             List<DeviceEntry> devices = menu.devices();
-            int row = rowAt(mouseX, mouseY, deviceScroll, devices.size());
+            int row = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, deviceScroll, devices.size());
             if (row >= 0) {
                 int rowY = topPos + WELL_Y + 1 + (row - deviceScroll) * ROW_HEIGHT + 1;
                 int right = leftPos + WELL_X + WELL_WIDTH - 1;
@@ -627,6 +915,58 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 }
                 return deviceTooltip(devices.get(row));
             }
+        }
+        return List.of();
+    }
+
+    private List<Component> membersTooltip(int mouseX, int mouseY, double x, double y, NetworkEntry linked) {
+        if (isOver(x, y, STEPPER_LEFT, SECURITY_Y, CONTENT_RIGHT - STEPPER_LEFT, SMALL_SIZE)) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable(SECURITY_KEYS[linked.security()] + ".info").withColor(TEXT));
+            if (linked.canManage()) {
+                lines.add(Component.translatable("gui.wpn.members.security_cycle").withColor(DIM));
+            }
+            return lines;
+        }
+        List<MemberEntry> members = menu.members();
+        int top = memberTop(linked);
+        int row = rowAt(mouseX, mouseY, top, memberRows(linked), memberScroll, members.size());
+        if (row < 0) {
+            return List.of();
+        }
+        MemberEntry member = members.get(row);
+        int rowY = topPos + top + 1 + (row - memberScroll) * ROW_HEIGHT + 1;
+        int right = leftPos + WELL_X + WELL_WIDTH - 1;
+        if (canRemove(linked.role(), member.role()) && isOver(mouseX, mouseY, right - ROW_UNLINK_OFFSET, rowY, ROW_ICON_SIZE, ROW_ICON_SIZE)) {
+            return List.of(Component.translatable("gui.wpn.members.remove"));
+        }
+        if (linked.isOwner() && member.role() != WPNNetwork.ROLE_OWNER) {
+            return List.of(Component.translatable(member.role() == WPNNetwork.ROLE_ADMIN ? "gui.wpn.members.make_user" : "gui.wpn.members.make_admin"));
+        }
+        return List.of();
+    }
+
+    private List<Component> stepperTooltip(double x, double y, boolean hasPriority, boolean hasLimit, boolean bypass) {
+        for (int rowY : new int[]{PRIORITY_Y, LIMIT_Y}) {
+            boolean priority = rowY == PRIORITY_Y;
+            if (priority ? !hasPriority : !hasLimit || bypass) {
+                continue;
+            }
+            boolean down = isOver(x, y, STEPPER_LEFT, rowY, SMALL_SIZE, SMALL_SIZE);
+            boolean up = isOver(x, y, STEPPER_RIGHT, rowY, SMALL_SIZE, SMALL_SIZE);
+            if (!down && !up) {
+                continue;
+            }
+            String sign = up ? "+" : "-";
+            if (priority) {
+                return List.of(
+                        Component.translatable("gui.wpn.stepper.click", sign + "1").withColor(TEXT),
+                        Component.translatable("gui.wpn.stepper.shift", sign + "10").withColor(DIM));
+            }
+            return List.of(
+                    Component.translatable("gui.wpn.stepper.click", Component.translatable("gui.wpn.energy.rate", sign + format(1_000))).withColor(TEXT),
+                    Component.translatable("gui.wpn.stepper.shift", Component.translatable("gui.wpn.energy.rate", sign + format(10_000))).withColor(DIM),
+                    Component.translatable("gui.wpn.stepper.control", Component.translatable("gui.wpn.energy.rate", sign + format(100_000))).withColor(DIM));
         }
         return List.of();
     }
@@ -676,10 +1016,11 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             double x = event.x() - leftPos;
             double y = event.y() - topPos;
             boolean handled = switch (tab) {
-                case TAB_SETTINGS -> isCore() ? clickCoreSettings(x, y, armed) : clickSettings(x, y);
-                case TAB_DEVICES -> editingEntry() != null ? clickEditor(x, y) : clickDevices(event.x(), event.y());
-                case TAB_CHARGING -> clickCharging(x, y);
-                case TAB_NETWORK -> creating ? clickCreate(x, y) : clickNetworks(event.x(), event.y(), x, y);
+                case TAB_SETTINGS -> isCore() ? clickCoreSettings(event.x(), event.y(), x, y, armed) : clickSettings(x, y);
+                case TAB_NETWORK -> clickNetworkView(event.x(), event.y(), x, y);
+                case TAB_DEVICES -> canManage() && (editingEntry() != null ? clickEditor(x, y) : clickDevices(event.x(), event.y()));
+                case TAB_MEMBERS -> clickMembers(event.x(), event.y(), x, y);
+                case TAB_CHARGING -> canManage() && clickCharging(x, y);
                 default -> false;
             };
             if (handled) {
@@ -689,31 +1030,65 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private boolean clickNetworkView(double mouseX, double mouseY, double x, double y) {
+        if (unlockView()) {
+            return clickUnlock(x, y);
+        }
+        if (creating) {
+            return clickCreate(x, y);
+        }
+        return clickNetworks(mouseX, mouseY, x, y);
+    }
+
     private boolean clickNetworks(double mouseX, double mouseY, double x, double y) {
-        int row = rowAt(mouseX, mouseY, scroll, menu.networks().size());
+        List<NetworkEntry> networks = visibleNetworks();
+        int row = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, scroll, networks.size());
         if (row >= 0) {
-            press(DeviceMenu.BUTTON_LINK + menu.networks().get(row).id());
+            NetworkEntry entry = networks.get(row);
+            if (entry.locked()) {
+                unlocking = entry.id();
+                unlockFailed = false;
+                unlockWait = 0;
+                if (passwordBox != null) {
+                    passwordBox.setValue("");
+                }
+                updateBoxes();
+                playClick();
+            } else {
+                press(DeviceMenu.BUTTON_LINK + entry.id());
+            }
             return true;
         }
-        boolean linked = linkedId() != -1;
+        if (!isOver(x, y, BUTTON_CENTER_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            return false;
+        }
         if (isCore()) {
-            if (isOver(x, y, BUTTON_LEFT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
-                creating = true;
-                name = "";
-                colorIndex = 0;
-                if (nameBox != null) {
-                    nameBox.setValue("");
-                }
-                updateNameBox();
-                playClick();
-                return true;
+            creating = true;
+            name = "";
+            colorIndex = 0;
+            if (nameBox != null) {
+                nameBox.setValue("");
             }
-            if (linked && isOver(x, y, BUTTON_RIGHT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
-                press(DeviceMenu.BUTTON_UNLINK);
-                return true;
-            }
-        } else if (linked && isOver(x, y, BUTTON_CENTER_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            updateBoxes();
+            playClick();
+            return true;
+        }
+        if (linkedId() != -1 && canUse()) {
             press(DeviceMenu.BUTTON_UNLINK);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean clickUnlock(double x, double y) {
+        if (isOver(x, y, BUTTON_LEFT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            sendUnlock();
+            return true;
+        }
+        if (isOver(x, y, BUTTON_RIGHT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            unlocking = -1;
+            updateBoxes();
+            playClick();
             return true;
         }
         return false;
@@ -729,32 +1104,39 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         }
         if (isOver(x, y, BUTTON_RIGHT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
             creating = false;
-            updateNameBox();
+            updateBoxes();
             playClick();
             return true;
         }
         return false;
     }
 
-    private boolean clickCoreSettings(double x, double y, boolean armed) {
+    private boolean clickCoreSettings(double mouseX, double mouseY, double x, double y, boolean armed) {
+        if (linkedId() == -1) {
+            return clickNetworkView(mouseX, mouseY, x, y);
+        }
+        if (!canManage()) {
+            return false;
+        }
         if (toggleHit(x, y, CORE_CHUNK_Y)) {
             press(DeviceMenu.BUTTON_CHUNK);
             return true;
         }
-        if (linkedId() == -1) {
-            return false;
-        }
         if (clickSwatch(x, y)) {
             return true;
         }
-        if (isOver(x, y, BUTTON_LEFT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+        if (isOver(x, y, SLOT_X[0], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
             save();
             return true;
         }
-        if (isOver(x, y, BUTTON_RIGHT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)) {
+        if (isOver(x, y, SLOT_X[1], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
+            press(DeviceMenu.BUTTON_UNLINK);
+            return true;
+        }
+        NetworkEntry entry = linkedEntry();
+        if (entry != null && entry.isOwner() && isOver(x, y, SLOT_X[2], BUTTON_Y, SLOT_BUTTON_WIDTH, BUTTON_HEIGHT)) {
             if (armed) {
                 press(DeviceMenu.BUTTON_DELETE);
-                selectTab(TAB_NETWORK);
             } else {
                 deleteArmed = true;
                 playClick();
@@ -779,7 +1161,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
 
     private boolean clickSettings(double x, double y) {
         DeviceBlockEntity device = menu.device();
-        if (device == null) {
+        if (device == null || !canUse()) {
             return false;
         }
         int action = settingsAction(x, y, device.maxLimit() > 0, device.isBypassLimit(), true);
@@ -837,7 +1219,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
 
     private boolean clickDevices(double mouseX, double mouseY) {
         List<DeviceEntry> devices = menu.devices();
-        int row = rowAt(mouseX, mouseY, deviceScroll, devices.size());
+        int row = rowAt(mouseX, mouseY, WELL_Y, VISIBLE_ROWS, deviceScroll, devices.size());
         if (row < 0) {
             return false;
         }
@@ -856,10 +1238,40 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         return false;
     }
 
-    private boolean clickCharging(double x, double y) {
-        if (linkedEntry() == null) {
+    private boolean clickMembers(double mouseX, double mouseY, double x, double y) {
+        NetworkEntry entry = linkedEntry();
+        if (entry == null || !entry.canManage()) {
             return false;
         }
+        if (isOver(x, y, STEPPER_LEFT, SECURITY_Y, SMALL_SIZE, SMALL_SIZE)) {
+            press(DeviceMenu.BUTTON_SECURITY_DOWN);
+            return true;
+        }
+        if (isOver(x, y, STEPPER_RIGHT, SECURITY_Y, SMALL_SIZE, SMALL_SIZE)) {
+            press(DeviceMenu.BUTTON_SECURITY_UP);
+            return true;
+        }
+        List<MemberEntry> members = menu.members();
+        int top = memberTop(entry);
+        int row = rowAt(mouseX, mouseY, top, memberRows(entry), memberScroll, members.size());
+        if (row < 0) {
+            return false;
+        }
+        MemberEntry member = members.get(row);
+        int rowY = topPos + top + 1 + (row - memberScroll) * ROW_HEIGHT + 1;
+        int right = leftPos + WELL_X + WELL_WIDTH - 1;
+        if (canRemove(entry.role(), member.role()) && isOver(mouseX, mouseY, right - ROW_UNLINK_OFFSET, rowY, ROW_ICON_SIZE, ROW_ICON_SIZE)) {
+            sendMemberAction(member, MemberActionPayload.REMOVE);
+            return true;
+        }
+        if (entry.isOwner() && member.role() != WPNNetwork.ROLE_OWNER) {
+            sendMemberAction(member, MemberActionPayload.TOGGLE_ADMIN);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean clickCharging(double x, double y) {
         if (toggleHit(x, y, CHARGE_ENABLED_Y)) {
             press(DeviceMenu.BUTTON_CHARGING);
             return true;
@@ -884,12 +1296,47 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private void submit() {
         ClientPacketDistributor.sendToServer(new CreateNetworkPayload(menu.containerId, name, selectedColor()));
         creating = false;
-        updateNameBox();
+        updateBoxes();
         playClick();
     }
 
     private void save() {
         ClientPacketDistributor.sendToServer(new UpdateNetworkPayload(menu.containerId, name, selectedColor()));
+        playClick();
+    }
+
+    private void sendUnlock() {
+        if (passwordBox == null || unlocking == -1) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(new UnlockPayload(menu.containerId, unlocking, passwordBox.getValue()));
+        passwordBox.setValue("");
+        unlockFailed = false;
+        unlockWait = UNLOCK_WAIT_TICKS;
+        playClick();
+    }
+
+    private void sendPassword() {
+        if (passwordBox == null) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(new PasswordPayload(menu.containerId, passwordBox.getValue()));
+        passwordBox.setValue("");
+        setFocused(null);
+        playClick();
+    }
+
+    private void sendAddMember() {
+        if (addBox == null || addBox.getValue().isBlank()) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(new AddMemberPayload(menu.containerId, addBox.getValue()));
+        addBox.setValue("");
+        playClick();
+    }
+
+    private void sendMemberAction(MemberEntry member, int action) {
+        ClientPacketDistributor.sendToServer(new MemberActionPayload(menu.containerId, member.id(), action));
         playClick();
     }
 
@@ -900,16 +1347,26 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (nameBox != null && nameBox.visible && nameBox.isFocused() && event.key() != GLFW.GLFW_KEY_ESCAPE) {
+        if (getFocused() instanceof EditBox box && box.visible && event.key() != GLFW.GLFW_KEY_ESCAPE) {
             if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
-                if (creating) {
-                    submit();
-                } else {
-                    save();
+                if (box == nameBox) {
+                    if (creating) {
+                        submit();
+                    } else {
+                        save();
+                    }
+                } else if (box == passwordBox) {
+                    if (unlockView()) {
+                        sendUnlock();
+                    } else {
+                        sendPassword();
+                    }
+                } else if (box == addBox) {
+                    sendAddMember();
                 }
                 return true;
             }
-            nameBox.keyPressed(event);
+            box.keyPressed(event);
             return true;
         }
         return super.keyPressed(event);
@@ -918,12 +1375,17 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int step = (int) Math.signum(scrollY);
-        if (tab == TAB_NETWORK && !creating) {
-            scroll = Mth.clamp(scroll - step, 0, Math.max(0, menu.networks().size() - VISIBLE_ROWS));
+        if (networkListView() && !unlockView()) {
+            scroll = Mth.clamp(scroll - step, 0, Math.max(0, visibleNetworks().size() - VISIBLE_ROWS));
             return true;
         }
         if (tab == TAB_DEVICES && editingEntry() == null) {
             deviceScroll = Mth.clamp(deviceScroll - step, 0, Math.max(0, menu.devices().size() - VISIBLE_ROWS));
+            return true;
+        }
+        NetworkEntry entry = linkedEntry();
+        if (tab == TAB_MEMBERS && entry != null) {
+            memberScroll = Mth.clamp(memberScroll - step, 0, Math.max(0, menu.members().size() - memberRows(entry)));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -942,9 +1404,15 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     private @Nullable NetworkEntry linkedEntry() {
-        int linked = linkedId();
+        return entryById(linkedId());
+    }
+
+    private @Nullable NetworkEntry entryById(int id) {
+        if (id == -1) {
+            return null;
+        }
         for (NetworkEntry entry : menu.networks()) {
-            if (entry.id() == linked) {
+            if (entry.id() == id) {
                 return entry;
             }
         }
@@ -992,19 +1460,19 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         return index < tabs().length && y - index * TAB_STEP < TAB_SIZE ? index : -1;
     }
 
-    private int rowAt(double mouseX, double mouseY, int offset, int size) {
+    private int rowAt(double mouseX, double mouseY, int top, int rows, int offset, int size) {
         double x = mouseX - leftPos - WELL_X - 1;
-        double y = mouseY - topPos - WELL_Y - 1;
+        double y = mouseY - topPos - top - 1;
         if (x < 0 || x >= WELL_WIDTH - 2 || y < 0) {
             return -1;
         }
         int row = (int) (y / ROW_HEIGHT);
         int index = offset + row;
-        return row < VISIBLE_ROWS && index < size ? index : -1;
+        return row < rows && index < size ? index : -1;
     }
 
     private int sampleAt(double mouseX, double mouseY) {
-        if (tab != TAB_OVERVIEW || linkedId() == -1) {
+        if (tab != TAB_OVERVIEW || linkedEntry() == null) {
             return -1;
         }
         double x = mouseX - leftPos - GRAPH_LEFT;

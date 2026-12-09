@@ -6,12 +6,15 @@ import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
 import com.misterd.wpn.gui.WPNMenuTypes;
 import com.misterd.wpn.network.BatteryCluster;
 import com.misterd.wpn.network.DeviceEntry;
+import com.misterd.wpn.network.MemberEntry;
 import com.misterd.wpn.network.NetworkData;
 import com.misterd.wpn.network.NetworkEntry;
 import com.misterd.wpn.network.NetworkManager;
 import com.misterd.wpn.network.NetworkStats;
 import com.misterd.wpn.network.WPNNetwork;
 import com.misterd.wpn.packet.DeviceListPayload;
+import com.misterd.wpn.packet.MemberActionPayload;
+import com.misterd.wpn.packet.MemberListPayload;
 import com.misterd.wpn.packet.NetworkListPayload;
 import com.misterd.wpn.packet.OverviewPayload;
 import net.minecraft.core.BlockPos;
@@ -31,6 +34,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
 
 public class DeviceMenu extends AbstractContainerMenu {
     public static final int BUTTON_PRIORITY_DOWN = 0;
@@ -44,6 +48,8 @@ public class DeviceMenu extends AbstractContainerMenu {
     public static final int BUTTON_DELETE = 11;
     public static final int BUTTON_BYPASS = 12;
     public static final int BUTTON_CHUNK = 13;
+    public static final int BUTTON_SECURITY_DOWN = 14;
+    public static final int BUTTON_SECURITY_UP = 15;
     public static final int BUTTON_CHARGING = 20;
     public static final int CHARGING_FLAGS = 5;
     public static final int BUTTON_LINK = 100;
@@ -60,6 +66,7 @@ public class DeviceMenu extends AbstractContainerMenu {
     private final long[] cached = new long[3];
     private List<NetworkEntry> networks;
     private List<DeviceEntry> devices = List.of();
+    private List<MemberEntry> members = List.of();
     private List<Long> inputHistory = List.of();
     private List<Long> outputHistory = List.of();
     private int refreshTimer = REFRESH_TICKS;
@@ -82,7 +89,9 @@ public class DeviceMenu extends AbstractContainerMenu {
 
     public static void open(ServerPlayer player, DeviceBlockEntity device) {
         BlockPos pos = device.getBlockPos();
-        List<NetworkEntry> networks = NetworkData.get(player.level().getServer()).accessible(player.getUUID());
+        NetworkData data = NetworkData.get(player.level().getServer());
+        data.refreshName(player.getUUID(), player.getName().getString());
+        List<NetworkEntry> networks = data.accessible(player.getUUID());
         player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new DeviceMenu(id, inventory, pos, networks), device.getBlockState().getBlock().getName()), buf -> {
             buf.writeBlockPos(pos);
             NetworkEntry.LIST_STREAM_CODEC.encode(buf, networks);
@@ -126,6 +135,14 @@ public class DeviceMenu extends AbstractContainerMenu {
         this.devices = devices;
     }
 
+    public List<MemberEntry> members() {
+        return members;
+    }
+
+    public void setMembers(List<MemberEntry> members) {
+        this.members = members;
+    }
+
     public List<Long> inputHistory() {
         return inputHistory;
     }
@@ -152,23 +169,83 @@ public class DeviceMenu extends AbstractContainerMenu {
     }
 
     public void createNetwork(String name, int color) {
-        if (level.getServer() != null && device() instanceof CoreBlockEntity core) {
-            WPNNetwork network = NetworkData.get(level.getServer()).create(player.getUUID(), name, color);
-            core.link(network);
-            refreshNetworks();
+        if (level.getServer() == null || !(device() instanceof CoreBlockEntity core)) {
+            return;
         }
+        if (core.getNetworkId() != -1 && networkOf(core) != null && managedNetwork() == null) {
+            return;
+        }
+        WPNNetwork network = NetworkData.get(level.getServer()).create(player.getUUID(), player.getName().getString(), name, color);
+        core.link(network);
+        refreshNetworks();
+        refreshMembers(true);
     }
 
     public void updateNetwork(String name, int color) {
-        WPNNetwork network = ownedNetwork();
+        WPNNetwork network = managedNetwork();
         if (network != null && level.getServer() != null) {
             NetworkData.get(level.getServer()).update(network, name, color);
             refreshNetworks();
         }
     }
 
+    public void setPassword(String password) {
+        WPNNetwork network = managedNetwork();
+        if (network != null && level.getServer() != null) {
+            NetworkData.get(level.getServer()).setPassword(network, password);
+            refreshNetworks();
+        }
+    }
+
+    public void addMember(String name) {
+        WPNNetwork network = managedNetwork();
+        if (network == null || level.getServer() == null) {
+            return;
+        }
+        ServerPlayer target = level.getServer().getPlayerList().getPlayerByName(name.strip());
+        if (target != null && NetworkData.get(level.getServer()).addMember(network, target.getUUID(), target.getName().getString())) {
+            refreshMembers(true);
+            refreshNetworks();
+        }
+    }
+
+    public void memberAction(UUID target, int action) {
+        WPNNetwork network = managedNetwork();
+        if (network == null || level.getServer() == null) {
+            return;
+        }
+        NetworkData data = NetworkData.get(level.getServer());
+        int viewer = network.role(player.getUUID());
+        int role = network.role(target);
+        if (role == WPNNetwork.ROLE_OWNER || role == WPNNetwork.ROLE_NONE) {
+            return;
+        }
+        if (action == MemberActionPayload.REMOVE && (viewer == WPNNetwork.ROLE_OWNER || role == WPNNetwork.ROLE_USER)) {
+            data.removeMember(network, target);
+        } else if (action == MemberActionPayload.TOGGLE_ADMIN && viewer == WPNNetwork.ROLE_OWNER) {
+            data.toggleAdmin(network, target);
+        } else {
+            return;
+        }
+        refreshMembers(true);
+    }
+
+    public void unlock(int networkId, String password) {
+        DeviceBlockEntity device = device();
+        if (device == null || level.getServer() == null || device instanceof CoreBlockEntity || !canUse(device)) {
+            return;
+        }
+        NetworkData data = NetworkData.get(level.getServer());
+        WPNNetwork network = data.get(networkId);
+        if (network == null || !network.unlocks(password)) {
+            return;
+        }
+        data.addMember(network, player.getUUID(), player.getName().getString());
+        link(device, network);
+    }
+
     public void remoteAction(ResourceKey<Level> dimension, BlockPos target, int action) {
-        WPNNetwork network = ownedNetwork();
+        WPNNetwork network = managedNetwork();
         if (network == null || level.getServer() == null || action > BUTTON_CHUNK || action == BUTTON_DELETE) {
             return;
         }
@@ -222,12 +299,28 @@ public class DeviceMenu extends AbstractContainerMenu {
         return false;
     }
 
-    private @Nullable WPNNetwork ownedNetwork() {
+    private void link(DeviceBlockEntity device, WPNNetwork network) {
+        List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, pos) : List.of(device);
+        targets.forEach(target -> target.link(network));
+        refreshNetworks();
+        refreshMembers(true);
+    }
+
+    private @Nullable WPNNetwork networkOf(DeviceBlockEntity device) {
+        return level.getServer() == null || device.getNetworkId() == -1 ? null : NetworkData.get(level.getServer()).get(device.getNetworkId());
+    }
+
+    private boolean canUse(DeviceBlockEntity device) {
+        WPNNetwork network = networkOf(device);
+        return network == null || NetworkData.get(level.getServer()).canAccess(player.getUUID(), network);
+    }
+
+    private @Nullable WPNNetwork managedNetwork() {
         if (level.getServer() == null || !(device() instanceof CoreBlockEntity core)) {
             return null;
         }
-        WPNNetwork network = NetworkData.get(level.getServer()).get(core.getNetworkId());
-        return network != null && network.getOwner().equals(player.getUUID()) ? network : null;
+        WPNNetwork network = networkOf(core);
+        return network != null && NetworkData.get(level.getServer()).canManage(player.getUUID(), network) ? network : null;
     }
 
     private void refreshNetworks() {
@@ -244,10 +337,22 @@ public class DeviceMenu extends AbstractContainerMenu {
         if (!(player instanceof ServerPlayer serverPlayer) || !(device() instanceof CoreBlockEntity core)) {
             return;
         }
-        List<DeviceEntry> latest = core.getNetworkId() == -1 ? List.of() : NetworkManager.entries(core.getNetworkId());
+        List<DeviceEntry> latest = managedNetwork() == null ? List.of() : NetworkManager.entries(core.getNetworkId());
         if (force || !latest.equals(devices)) {
             devices = latest;
             PacketDistributor.sendToPlayer(serverPlayer, new DeviceListPayload(containerId, latest));
+        }
+    }
+
+    private void refreshMembers(boolean force) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !(device() instanceof CoreBlockEntity core)) {
+            return;
+        }
+        WPNNetwork network = networkOf(core);
+        List<MemberEntry> latest = network == null || network.role(player.getUUID()) == WPNNetwork.ROLE_NONE ? List.of() : NetworkData.members(network);
+        if (force || !latest.equals(members)) {
+            members = latest;
+            PacketDistributor.sendToPlayer(serverPlayer, new MemberListPayload(containerId, latest));
         }
     }
 
@@ -266,6 +371,7 @@ public class DeviceMenu extends AbstractContainerMenu {
             refreshTimer = 0;
             refreshNetworks();
             refreshDevices(false);
+            refreshMembers(false);
         }
         DeviceBlockEntity device = device();
         if (device instanceof BatteryBlockEntity) {
@@ -301,41 +407,59 @@ public class DeviceMenu extends AbstractContainerMenu {
         if (device == null || level.getServer() == null) {
             return false;
         }
+        NetworkData data = NetworkData.get(level.getServer());
         if (id >= BUTTON_LINK) {
-            NetworkData data = NetworkData.get(level.getServer());
             WPNNetwork network = data.get(id - BUTTON_LINK);
-            if (network != null && data.canAccess(player.getUUID(), network)) {
-                List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, pos) : List.of(device);
-                targets.forEach(target -> target.link(network));
-                refreshNetworks();
-                return true;
+            if (network == null || !canUse(device)) {
+                return false;
             }
-            return false;
+            boolean allowed = device instanceof CoreBlockEntity ? data.canManage(player.getUUID(), network) : data.canAccess(player.getUUID(), network);
+            if (allowed) {
+                link(device, network);
+            }
+            return allowed;
         }
         if (id >= BUTTON_CHARGING && id < BUTTON_CHARGING + CHARGING_FLAGS) {
-            WPNNetwork network = ownedNetwork();
+            WPNNetwork network = managedNetwork();
             if (network == null) {
                 return false;
             }
-            NetworkData.get(level.getServer()).toggleCharging(network, 1 << (id - BUTTON_CHARGING));
+            data.toggleCharging(network, 1 << (id - BUTTON_CHARGING));
+            refreshNetworks();
+            return true;
+        }
+        if (id == BUTTON_SECURITY_DOWN || id == BUTTON_SECURITY_UP) {
+            WPNNetwork network = managedNetwork();
+            if (network == null) {
+                return false;
+            }
+            data.cycleSecurity(network, id == BUTTON_SECURITY_UP ? 1 : -1);
             refreshNetworks();
             return true;
         }
         if (id == BUTTON_DELETE) {
-            WPNNetwork network = ownedNetwork();
-            if (network == null) {
+            WPNNetwork network = managedNetwork();
+            if (network == null || network.role(player.getUUID()) != WPNNetwork.ROLE_OWNER) {
                 return false;
             }
-            NetworkData.get(level.getServer()).delete(network.getId());
+            data.delete(network.getId());
             device.link(null);
             refreshNetworks();
             refreshDevices(true);
+            refreshMembers(true);
             return true;
+        }
+        if (!canUse(device)) {
+            return false;
+        }
+        if (id == BUTTON_UNLINK && device instanceof CoreBlockEntity && managedNetwork() == null) {
+            return false;
         }
         boolean changed = applyAction(level, device, id);
         if (changed && id == BUTTON_UNLINK) {
             refreshNetworks();
             refreshDevices(true);
+            refreshMembers(true);
         }
         return changed;
     }

@@ -30,6 +30,11 @@ public class WPNPayloads {
                 menu.setDevices(payload.devices());
             }
         });
+        registrar.playToClient(MemberListPayload.TYPE, MemberListPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId()) {
+                menu.setMembers(payload.members());
+            }
+        });
         registrar.playToServer(CreateNetworkPayload.TYPE, CreateNetworkPayload.STREAM_CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
                 menu.createNetwork(payload.name(), payload.color());
@@ -43,6 +48,26 @@ public class WPNPayloads {
         registrar.playToServer(DeviceActionPayload.TYPE, DeviceActionPayload.STREAM_CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
                 menu.remoteAction(payload.dimension(), payload.pos(), payload.action());
+            }
+        });
+        registrar.playToServer(UnlockPayload.TYPE, UnlockPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
+                menu.unlock(payload.networkId(), payload.password());
+            }
+        });
+        registrar.playToServer(PasswordPayload.TYPE, PasswordPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
+                menu.setPassword(payload.password());
+            }
+        });
+        registrar.playToServer(AddMemberPayload.TYPE, AddMemberPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
+                menu.addMember(payload.name());
+            }
+        });
+        registrar.playToServer(MemberActionPayload.TYPE, MemberActionPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
+                menu.memberAction(payload.player(), payload.action());
             }
         });
     }

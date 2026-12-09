@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @EventBusSubscriber(modid = WirelessPowerNetwork.MODID)
 public class NetworkManager {
@@ -244,15 +245,25 @@ public class NetworkManager {
         if (budget <= 0 || !network.charges(WPNNetwork.CHARGE_ENABLED)) {
             return 0;
         }
-        ServerPlayer player = server.getPlayerList().getPlayer(network.getOwner());
-        if (player == null || player.isSpectator()) {
-            return 0;
-        }
-        if (!WPNConfig.WIRELESS_CROSS_DIMENSION.get() && (coreLevel == null || !player.level().dimension().equals(coreLevel.dimension()))) {
-            return 0;
-        }
-        long remaining = Math.min(budget, WPNConfig.WIRELESS_CHARGE_RATE.get());
         long charged = 0;
+        for (UUID id : network.players()) {
+            if (charged >= budget) {
+                break;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || player.isSpectator()) {
+                continue;
+            }
+            if (!WPNConfig.WIRELESS_CROSS_DIMENSION.get() && (coreLevel == null || !player.level().dimension().equals(coreLevel.dimension()))) {
+                continue;
+            }
+            charged += chargePlayer(network, player, Math.min(budget - charged, WPNConfig.WIRELESS_CHARGE_RATE.get()));
+        }
+        return charged;
+    }
+
+    private static long chargePlayer(WPNNetwork network, ServerPlayer player, long budget) {
+        long remaining = budget;
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot <= Inventory.SLOT_OFFHAND && remaining > 0; slot++) {
             if (!network.charges(slotFlag(slot))) {
@@ -270,10 +281,9 @@ public class NetworkManager {
                 int inserted = handler.insert((int) Math.min(remaining, Integer.MAX_VALUE), transaction);
                 transaction.commit();
                 remaining -= inserted;
-                charged += inserted;
             }
         }
-        return charged;
+        return budget - remaining;
     }
 
     private static int slotFlag(int slot) {
