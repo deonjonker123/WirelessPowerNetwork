@@ -15,9 +15,9 @@ public class WPNNetwork {
     ).apply(instance, WPNNetwork::new));
 
     private final int id;
-    private final String name;
-    private final int color;
     private final UUID owner;
+    private String name;
+    private int color;
 
     public WPNNetwork(int id, String name, int color, UUID owner) {
         this.id = id;
@@ -34,8 +34,16 @@ public class WPNNetwork {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public int getColor() {
         return color;
+    }
+
+    public void setColor(int color) {
+        this.color = color;
     }
 
     public UUID getOwner() {

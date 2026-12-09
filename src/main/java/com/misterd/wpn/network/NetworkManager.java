@@ -8,8 +8,6 @@ import com.misterd.wpn.blockentity.custom.PlugBlockEntity;
 import com.misterd.wpn.blockentity.custom.PointBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,6 +26,7 @@ import java.util.Set;
 @EventBusSubscriber(modid = WirelessPowerNetwork.MODID)
 public class NetworkManager {
     private static final Map<Integer, Set<DeviceBlockEntity>> DEVICES = new HashMap<>();
+    private static final Map<Integer, NetworkStats> STATS = new HashMap<>();
     private static final Comparator<DeviceBlockEntity> BY_PRIORITY = Comparator.comparingInt(DeviceBlockEntity::getPriority).reversed();
 
     public static void add(DeviceBlockEntity device) {
@@ -44,7 +43,45 @@ public class NetworkManager {
         }
     }
 
-    public static void placed(Level level, BlockPos pos, @Nullable LivingEntity placer) {
+    public static boolean isOnline(int id) {
+        int cores = 0;
+        for (DeviceBlockEntity device : DEVICES.getOrDefault(id, Set.of())) {
+            if (device instanceof CoreBlockEntity) {
+                cores++;
+            }
+        }
+        return cores == 1;
+    }
+
+    public static int deviceCount(int id) {
+        return DEVICES.getOrDefault(id, Set.of()).size();
+    }
+
+    public static long stored(int id) {
+        long stored = 0;
+        for (DeviceBlockEntity device : DEVICES.getOrDefault(id, Set.of())) {
+            if (device instanceof BatteryBlockEntity battery) {
+                stored += battery.getEnergy();
+            }
+        }
+        return stored;
+    }
+
+    public static long capacity(int id) {
+        long capacity = 0;
+        for (DeviceBlockEntity device : DEVICES.getOrDefault(id, Set.of())) {
+            if (device instanceof BatteryBlockEntity) {
+                capacity += BatteryBlockEntity.CAPACITY;
+            }
+        }
+        return capacity;
+    }
+
+    public static @Nullable NetworkStats stats(int id) {
+        return STATS.get(id);
+    }
+
+    public static void placed(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel serverLevel) || !(level.getBlockEntity(pos) instanceof DeviceBlockEntity device)) {
             return;
         }
@@ -53,30 +90,39 @@ public class NetworkManager {
         if (network == null && device instanceof BatteryBlockEntity) {
             network = data.get(BatteryCluster.neighborNetwork(level, pos));
         }
-        if (placer instanceof Player player) {
-            if (network == null) {
-                network = device instanceof CoreBlockEntity ? data.create(player) : data.getSelected(player.getUUID());
-            }
-            if (network != null && device instanceof CoreBlockEntity) {
-                data.select(player.getUUID(), network.getId());
-            }
-        }
         device.link(network);
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        for (Set<DeviceBlockEntity> devices : List.copyOf(DEVICES.values())) {
-            tick(List.copyOf(devices));
+        NetworkData data = NetworkData.get(event.getServer());
+        for (int id : List.copyOf(DEVICES.keySet())) {
+            Set<DeviceBlockEntity> group = DEVICES.get(id);
+            if (group == null) {
+                continue;
+            }
+            List<DeviceBlockEntity> devices = List.copyOf(group);
+            WPNNetwork network = data.get(id);
+            if (network == null) {
+                devices.forEach(device -> device.link(null));
+                STATS.remove(id);
+                continue;
+            }
+            for (DeviceBlockEntity device : devices) {
+                device.setColor(network.getColor());
+            }
+            long[] moved = tick(devices);
+            STATS.computeIfAbsent(id, key -> new NetworkStats()).record(moved[0], moved[1]);
         }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         DEVICES.clear();
+        STATS.clear();
     }
 
-    private static void tick(List<DeviceBlockEntity> devices) {
+    private static long[] tick(List<DeviceBlockEntity> devices) {
         List<PlugBlockEntity> plugs = new ArrayList<>();
         List<PointBlockEntity> points = new ArrayList<>();
         List<BatteryBlockEntity> batteries = new ArrayList<>();
@@ -99,7 +145,7 @@ public class NetworkManager {
             device.setOnline(online);
         }
         if (!online) {
-            return;
+            return new long[]{0, 0};
         }
         plugs.sort(BY_PRIORITY);
         points.sort(BY_PRIORITY);
@@ -118,8 +164,12 @@ public class NetworkManager {
             }
             sent += point.push(available - sent);
         }
+        long output = sent;
+        long input = 0;
         for (PlugBlockEntity plug : plugs) {
-            sent -= plug.drain(sent);
+            long drained = plug.drain(sent);
+            input += drained;
+            sent -= drained;
         }
         for (int i = batteries.size() - 1; i >= 0; i--) {
             sent -= batteries.get(i).drain(sent);
@@ -132,8 +182,10 @@ public class NetworkManager {
                 }
                 long moved = plug.drain(room);
                 battery.receive(moved);
+                input += moved;
                 room -= moved;
             }
         }
+        return new long[]{input, output};
     }
 }

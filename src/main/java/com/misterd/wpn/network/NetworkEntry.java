@@ -6,11 +6,13 @@ import net.minecraft.network.codec.StreamCodec;
 
 import java.util.List;
 
-public record NetworkEntry(int id, String name, int color) {
+public record NetworkEntry(int id, String name, int color, boolean online, int devices) {
     public static final StreamCodec<ByteBuf, NetworkEntry> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, NetworkEntry::id,
             ByteBufCodecs.STRING_UTF8, NetworkEntry::name,
             ByteBufCodecs.INT, NetworkEntry::color,
+            ByteBufCodecs.BOOL, NetworkEntry::online,
+            ByteBufCodecs.VAR_INT, NetworkEntry::devices,
             NetworkEntry::new);
     public static final StreamCodec<ByteBuf, List<NetworkEntry>> LIST_STREAM_CODEC = STREAM_CODEC.apply(ByteBufCodecs.list());
 }

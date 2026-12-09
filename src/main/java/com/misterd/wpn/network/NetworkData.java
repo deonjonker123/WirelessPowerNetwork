@@ -3,11 +3,8 @@ package com.misterd.wpn.network;
 import com.misterd.wpn.WirelessPowerNetwork;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jspecify.annotations.Nullable;
@@ -19,25 +16,24 @@ import java.util.Map;
 import java.util.UUID;
 
 public class NetworkData extends SavedData {
+    public static final int MAX_NAME_LENGTH = 24;
+
     public static final Codec<NetworkData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("next_id").forGetter(data -> data.nextId),
-            WPNNetwork.CODEC.listOf().fieldOf("networks").forGetter(data -> List.copyOf(data.networks.values())),
-            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.INT).fieldOf("selected").forGetter(data -> data.selected)
+            WPNNetwork.CODEC.listOf().fieldOf("networks").forGetter(data -> List.copyOf(data.networks.values()))
     ).apply(instance, NetworkData::new));
 
     public static final SavedDataType<NetworkData> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(WirelessPowerNetwork.MODID, "networks"), NetworkData::new, CODEC);
 
     private final Map<Integer, WPNNetwork> networks = new HashMap<>();
-    private final Map<UUID, Integer> selected = new HashMap<>();
     private int nextId;
 
     public NetworkData() {
     }
 
-    private NetworkData(int nextId, List<WPNNetwork> networks, Map<UUID, Integer> selected) {
+    private NetworkData(int nextId, List<WPNNetwork> networks) {
         this.nextId = nextId;
         networks.forEach(network -> this.networks.put(network.getId(), network));
-        this.selected.putAll(selected);
     }
 
     public static NetworkData get(MinecraftServer server) {
@@ -48,29 +44,39 @@ public class NetworkData extends SavedData {
         return networks.get(id);
     }
 
-    public @Nullable WPNNetwork getSelected(UUID player) {
-        Integer id = selected.get(player);
-        return id == null ? null : networks.get(id);
-    }
-
-    public void select(UUID player, int id) {
-        selected.put(player, id);
-        setDirty();
-    }
-
-    public WPNNetwork create(Player player) {
-        int color = Mth.hsvToRgb(player.getRandom().nextFloat(), 0.75F, 1.0F);
-        WPNNetwork network = new WPNNetwork(nextId++, player.getName().getString() + "'s Network", color, player.getUUID());
-        networks.put(network.getId(), network);
+    public WPNNetwork create(UUID owner, String name, int color) {
+        int id = nextId++;
+        WPNNetwork network = new WPNNetwork(id, sanitize(name, id), color & 0xFFFFFF, owner);
+        networks.put(id, network);
         setDirty();
         return network;
+    }
+
+    public void update(WPNNetwork network, String name, int color) {
+        network.setName(sanitize(name, network.getId()));
+        network.setColor(color & 0xFFFFFF);
+        setDirty();
+    }
+
+    public void delete(int id) {
+        if (networks.remove(id) != null) {
+            setDirty();
+        }
+    }
+
+    private static String sanitize(String name, int id) {
+        String trimmed = name.strip();
+        if (trimmed.isEmpty()) {
+            trimmed = "Network " + (id + 1);
+        }
+        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH) : trimmed;
     }
 
     public List<NetworkEntry> accessible(UUID player) {
         return networks.values().stream()
                 .filter(network -> canAccess(player, network))
                 .sorted(Comparator.comparingInt(WPNNetwork::getId))
-                .map(network -> new NetworkEntry(network.getId(), network.getName(), network.getColor()))
+                .map(network -> new NetworkEntry(network.getId(), network.getName(), network.getColor(), NetworkManager.isOnline(network.getId()), NetworkManager.deviceCount(network.getId())))
                 .toList();
     }
 

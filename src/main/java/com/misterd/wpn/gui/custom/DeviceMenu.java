@@ -1,12 +1,17 @@
 package com.misterd.wpn.gui.custom;
 
 import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
+import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
 import com.misterd.wpn.gui.WPNMenuTypes;
 import com.misterd.wpn.network.BatteryCluster;
 import com.misterd.wpn.network.NetworkData;
 import com.misterd.wpn.network.NetworkEntry;
+import com.misterd.wpn.network.NetworkManager;
+import com.misterd.wpn.network.NetworkStats;
 import com.misterd.wpn.network.WPNNetwork;
+import com.misterd.wpn.packet.NetworkListPayload;
+import com.misterd.wpn.packet.OverviewPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +23,7 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -31,17 +37,24 @@ public class DeviceMenu extends AbstractContainerMenu {
     public static final int BUTTON_LIMIT_UP = 5;
     public static final int BUTTON_LIMIT_UP_HUNDRED = 9;
     public static final int BUTTON_UNLINK = 10;
+    public static final int BUTTON_DELETE = 11;
     public static final int BUTTON_LINK = 100;
     private static final int[] LIMIT_STEPS = {1_000, 10_000, 100_000};
+    private static final int REFRESH_TICKS = 20;
     private static final int TRANSFER = 0;
     private static final int ENERGY = 1;
     private static final int CAPACITY = 2;
 
     private final BlockPos pos;
+    private final Player player;
     private final Level level;
-    private final List<NetworkEntry> networks;
     private final long[] values = new long[3];
     private final long[] cached = new long[3];
+    private List<NetworkEntry> networks;
+    private List<Long> inputHistory = List.of();
+    private List<Long> outputHistory = List.of();
+    private int refreshTimer;
+    private int overviewTimer = NetworkStats.SAMPLE_TICKS;
 
     public DeviceMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(containerId, inventory, buf.readBlockPos(), NetworkEntry.LIST_STREAM_CODEC.decode(buf));
@@ -50,7 +63,8 @@ public class DeviceMenu extends AbstractContainerMenu {
     public DeviceMenu(int containerId, Inventory inventory, BlockPos pos, List<NetworkEntry> networks) {
         super(WPNMenuTypes.DEVICE_MENU.get(), containerId);
         this.pos = pos;
-        this.level = inventory.player.level();
+        this.player = inventory.player;
+        this.level = player.level();
         this.networks = networks;
         for (int i = 0; i < values.length; i++) {
             addLong(i);
@@ -91,6 +105,23 @@ public class DeviceMenu extends AbstractContainerMenu {
         return networks;
     }
 
+    public void setNetworks(List<NetworkEntry> networks) {
+        this.networks = networks;
+    }
+
+    public List<Long> inputHistory() {
+        return inputHistory;
+    }
+
+    public List<Long> outputHistory() {
+        return outputHistory;
+    }
+
+    public void setHistory(List<Long> input, List<Long> output) {
+        this.inputHistory = input;
+        this.outputHistory = output;
+    }
+
     public long transfer() {
         return values[TRANSFER];
     }
@@ -103,8 +134,55 @@ public class DeviceMenu extends AbstractContainerMenu {
         return values[CAPACITY];
     }
 
+    public void createNetwork(String name, int color) {
+        if (level.getServer() != null && device() instanceof CoreBlockEntity core) {
+            WPNNetwork network = NetworkData.get(level.getServer()).create(player.getUUID(), name, color);
+            core.link(network);
+            refreshNetworks();
+        }
+    }
+
+    public void updateNetwork(String name, int color) {
+        WPNNetwork network = ownedNetwork();
+        if (network != null && level.getServer() != null) {
+            NetworkData.get(level.getServer()).update(network, name, color);
+            refreshNetworks();
+        }
+    }
+
+    private @Nullable WPNNetwork ownedNetwork() {
+        if (level.getServer() == null || !(device() instanceof CoreBlockEntity core)) {
+            return null;
+        }
+        WPNNetwork network = NetworkData.get(level.getServer()).get(core.getNetworkId());
+        return network != null && network.getOwner().equals(player.getUUID()) ? network : null;
+    }
+
+    private void refreshNetworks() {
+        if (player instanceof ServerPlayer serverPlayer && level.getServer() != null) {
+            List<NetworkEntry> latest = NetworkData.get(level.getServer()).accessible(player.getUUID());
+            if (!latest.equals(networks)) {
+                networks = latest;
+                PacketDistributor.sendToPlayer(serverPlayer, new NetworkListPayload(containerId, latest));
+            }
+        }
+    }
+
+    private void sendOverview(int networkId) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            NetworkStats stats = NetworkManager.stats(networkId);
+            List<Long> input = stats == null ? List.of() : stats.input();
+            List<Long> output = stats == null ? List.of() : stats.output();
+            PacketDistributor.sendToPlayer(serverPlayer, new OverviewPayload(containerId, input, output));
+        }
+    }
+
     @Override
     public void broadcastChanges() {
+        if (++refreshTimer >= REFRESH_TICKS) {
+            refreshTimer = 0;
+            refreshNetworks();
+        }
         DeviceBlockEntity device = device();
         if (device instanceof BatteryBlockEntity) {
             long transfer = 0;
@@ -118,6 +196,15 @@ public class DeviceMenu extends AbstractContainerMenu {
             cached[TRANSFER] = transfer;
             cached[ENERGY] = energy;
             cached[CAPACITY] = capacity;
+        } else if (device instanceof CoreBlockEntity core) {
+            int id = core.getNetworkId();
+            cached[TRANSFER] = 0;
+            cached[ENERGY] = NetworkManager.stored(id);
+            cached[CAPACITY] = NetworkManager.capacity(id);
+            if (id != -1 && ++overviewTimer >= NetworkStats.SAMPLE_TICKS) {
+                overviewTimer = 0;
+                sendOverview(id);
+            }
         } else if (device != null) {
             cached[TRANSFER] = device.getLastTransfer();
         }
@@ -127,7 +214,7 @@ public class DeviceMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int id) {
         DeviceBlockEntity device = device();
-        if (device == null) {
+        if (device == null || level.getServer() == null) {
             return false;
         }
         List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, pos) : List.of(device);
@@ -150,14 +237,25 @@ public class DeviceMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_UNLINK) {
             targets.forEach(target -> target.link(null));
+            refreshNetworks();
             return true;
         }
-        int index = id - BUTTON_LINK;
-        if (index >= 0 && index < networks.size() && level.getServer() != null) {
+        if (id == BUTTON_DELETE) {
+            WPNNetwork network = ownedNetwork();
+            if (network == null) {
+                return false;
+            }
+            NetworkData.get(level.getServer()).delete(network.getId());
+            device.link(null);
+            refreshNetworks();
+            return true;
+        }
+        if (id >= BUTTON_LINK) {
             NetworkData data = NetworkData.get(level.getServer());
-            WPNNetwork network = data.get(networks.get(index).id());
+            WPNNetwork network = data.get(id - BUTTON_LINK);
             if (network != null && data.canAccess(player.getUUID(), network)) {
                 targets.forEach(target -> target.link(network));
+                refreshNetworks();
                 return true;
             }
         }

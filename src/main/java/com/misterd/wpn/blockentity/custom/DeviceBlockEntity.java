@@ -67,6 +67,17 @@ public abstract class DeviceBlockEntity extends BlockEntity {
     protected void onLinked() {
     }
 
+    public int getColor() {
+        return color;
+    }
+
+    public void setColor(int color) {
+        if (this.color != color) {
+            this.color = color;
+            sync();
+        }
+    }
+
     public void setOnline(boolean online) {
         if (this.online != online) {
             this.online = online;
