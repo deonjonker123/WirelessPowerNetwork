@@ -2,6 +2,7 @@ package com.misterd.wpn.blockentity.custom;
 
 import com.misterd.wpn.component.NetworkLink;
 import com.misterd.wpn.component.WPNDataComponents;
+import com.misterd.wpn.network.NetworkData;
 import com.misterd.wpn.network.NetworkManager;
 import com.misterd.wpn.network.WPNChunkLoading;
 import com.misterd.wpn.network.WPNNetwork;
@@ -233,9 +234,17 @@ public abstract class DeviceBlockEntity extends BlockEntity {
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (networkId != -1) {
-            components.set(WPNDataComponents.NETWORK.get(), new NetworkLink(networkId, color));
+        if (networkId == -1) {
+            return;
         }
+        String name = "";
+        if (level != null && level.getServer() != null) {
+            WPNNetwork network = NetworkData.get(level.getServer()).get(networkId);
+            if (network != null) {
+                name = network.getName();
+            }
+        }
+        components.set(WPNDataComponents.NETWORK.get(), new NetworkLink(networkId, color, name));
     }
 
     @Override

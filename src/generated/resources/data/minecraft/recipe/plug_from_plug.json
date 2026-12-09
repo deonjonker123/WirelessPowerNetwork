@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "wpn:point"
+    "wpn:plug"
   ],
   "result": {
     "id": "wpn:plug"

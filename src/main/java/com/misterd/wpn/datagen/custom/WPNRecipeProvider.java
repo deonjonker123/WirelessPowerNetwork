@@ -105,7 +105,7 @@ public class WPNRecipeProvider extends RecipeProvider {
                 .save(output);
 
         shapeless(RecipeCategory.MISC, plug)
-                .requires(point)
+                .requires(plug)
                 .unlockedBy("has_plug", has(plug))
                 .save(output, "plug_from_plug");
 

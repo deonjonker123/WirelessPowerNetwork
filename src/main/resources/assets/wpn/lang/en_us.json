@@ -119,5 +119,25 @@
   "gui.wpn.devices.targets": "Targets: %s",
   "gui.wpn.devices.area": "Area: D%s U%s N%s S%s W%s E%s",
   "gui.wpn.core.networks": "Networks",
-  "gui.wpn.core.back": "Back"
+  "gui.wpn.core.back": "Back",
+
+  "tooltip.wpn.network": "%s",
+  "tooltip.wpn.stored": "%s / %s FE",
+
+  "config.jade.plugin_wpn.device": "Wireless Power Network",
+  "jade.wpn.unlinked": "Not linked",
+  "jade.wpn.network": "Network: %s",
+  "jade.wpn.private": "Private",
+  "jade.wpn.online": "Online",
+  "jade.wpn.offline": "Offline (no Core)",
+  "jade.wpn.conflict": "Conflict: second Core",
+  "jade.wpn.stored": "Stored: %s / %s FE",
+  "jade.wpn.cluster": "Cluster: %s×%s×%s (%s blocks)",
+  "jade.wpn.rate": "Rate: %s FE/t",
+  "jade.wpn.network_stored": "Network Stored: %s FE",
+  "jade.wpn.in_out": "In %s / Out %s FE/t",
+  "jade.wpn.priority_limit": "Priority %s · Limit %s",
+  "jade.wpn.bypassed": "Bypassed",
+  "jade.wpn.targets": "Targets: %s",
+  "jade.wpn.area": "Area: %s×%s×%s"
 }
