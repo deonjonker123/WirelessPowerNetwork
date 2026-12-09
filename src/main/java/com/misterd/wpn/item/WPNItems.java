@@ -2,6 +2,7 @@ package com.misterd.wpn.item;
 
 import com.misterd.wpn.WirelessPowerNetwork;
 import com.misterd.wpn.block.WPNBlocks;
+import com.misterd.wpn.item.custom.StaticChargeItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -15,7 +16,7 @@ public class WPNItems {
     public static final DeferredItem<Item> CHARGED_FERRITE_DUST = ITEMS.registerSimpleItem("charged_ferrite_dust");
     public static final DeferredItem<Item> FERRITE_CORE = ITEMS.registerSimpleItem("ferrite_core");
     public static final DeferredItem<Item> STATIC_CHARGE = ITEMS.registerItem("static_charge",
-            props -> new Item(props.stacksTo(16)));
+            props -> new StaticChargeItem(props.stacksTo(16)));
     public static final DeferredItem<Item> CONFIGURATOR = ITEMS.registerItem("configurator",
             props -> new Item(props.stacksTo(1)));
 

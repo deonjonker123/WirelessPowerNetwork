@@ -12,5 +12,7 @@
   "item.wpn.charged_ferrite_dust": "Charged Ferrite Dust",
   "item.wpn.ferrite_core": "Ferrite Core",
   "item.wpn.static_charge": "Static Charge",
-  "item.wpn.configurator": "Configurator"
+  "item.wpn.configurator": "Configurator",
+
+  "entity.wpn.static_charge": "Static Charge"
 }

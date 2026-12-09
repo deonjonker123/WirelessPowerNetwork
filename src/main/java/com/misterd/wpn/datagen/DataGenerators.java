@@ -4,6 +4,7 @@ import com.misterd.wpn.WirelessPowerNetwork;
 import com.misterd.wpn.datagen.custom.WPNBlockTagProvider;
 import com.misterd.wpn.datagen.custom.WPNLootTableProvider;
 import com.misterd.wpn.datagen.custom.WPNModelProvider;
+import com.misterd.wpn.datagen.custom.WPNRecipeProvider;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -28,5 +29,6 @@ public class DataGenerators {
         generator.addProvider(true, new LootTableProvider(packOutput, Collections.emptySet(), List.of(new LootTableProvider.SubProviderEntry(WPNLootTableProvider::new, LootContextParamSets.BLOCK)), lookupProvider));
         generator.addProvider(true, new WPNBlockTagProvider(packOutput, lookupProvider));
         generator.addProvider(true, new WPNModelProvider(packOutput));
+        generator.addProvider(true, new WPNRecipeProvider.Runner(packOutput, lookupProvider));
     }
 }
