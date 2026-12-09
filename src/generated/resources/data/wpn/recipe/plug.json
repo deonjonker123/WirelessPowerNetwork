@@ -3,16 +3,14 @@
   "category": "misc",
   "key": {
     "F": "wpn:ferrite_core",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone"
+    "M": "wpn:magnetite_block"
   },
   "pattern": [
     " F ",
-    "IRI",
+    "FMF",
     " F "
   ],
   "result": {
-    "count": 2,
     "id": "wpn:plug"
   }
 }

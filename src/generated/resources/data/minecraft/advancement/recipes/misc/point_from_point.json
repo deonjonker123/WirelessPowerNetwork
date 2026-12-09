@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_ferrite_core": {
+    "has_point": {
       "conditions": {
         "items": [
           {
-            "items": "wpn:ferrite_core"
+            "items": "wpn:point"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "wpn:configurator"
+        "recipe": "minecraft:point_from_point"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_ferrite_core"
+      "has_point"
     ]
   ],
   "rewards": {
     "recipes": [
-      "wpn:configurator"
+      "minecraft:point_from_point"
     ]
   }
 }

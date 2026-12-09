@@ -17,8 +17,6 @@ public class WPNItems {
     public static final DeferredItem<Item> FERRITE_CORE = ITEMS.registerSimpleItem("ferrite_core");
     public static final DeferredItem<Item> STATIC_CHARGE = ITEMS.registerItem("static_charge",
             props -> new StaticChargeItem(props.stacksTo(16)));
-    public static final DeferredItem<Item> CONFIGURATOR = ITEMS.registerItem("configurator",
-            props -> new Item(props.stacksTo(1)));
 
     public static final DeferredItem<BlockItem> CORE = ITEMS.registerSimpleBlockItem(WPNBlocks.CORE);
     public static final DeferredItem<BlockItem> BATTERY = ITEMS.registerSimpleBlockItem(WPNBlocks.BATTERY);

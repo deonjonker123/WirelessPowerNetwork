@@ -55,7 +55,6 @@ public class WPNModelProvider extends ModelProvider {
         for (Item item : flatItems) {
             itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM);
         }
-        itemModels.generateFlatItem(WPNItems.CONFIGURATOR.get(), ModelTemplates.FLAT_HANDHELD_ITEM);
         chargedItem(itemModels, WPNItems.CHARGED_FERRITE_DUST.get());
     }
 

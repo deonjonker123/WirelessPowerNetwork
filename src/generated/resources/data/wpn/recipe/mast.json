@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
+    "D": "wpn:charged_ferrite_dust",
     "F": "wpn:ferrite_core",
-    "I": "minecraft:iron_ingot",
     "L": "minecraft:lightning_rod",
     "M": "wpn:magnetite_block",
     "P": "wpn:point"
@@ -11,7 +11,7 @@
   "pattern": [
     " L ",
     "FPF",
-    "IMI"
+    "DMD"
   ],
   "result": {
     "id": "wpn:mast"

@@ -2,15 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "E": "minecraft:ender_eye",
+    "D": "wpn:charged_ferrite_dust",
     "F": "wpn:ferrite_core",
-    "I": "minecraft:iron_ingot",
     "M": "wpn:magnetite_block"
   },
   "pattern": [
-    "IFI",
-    "MEM",
-    "IFI"
+    "MFM",
+    "FDF",
+    "MFM"
   ],
   "result": {
     "id": "wpn:core"

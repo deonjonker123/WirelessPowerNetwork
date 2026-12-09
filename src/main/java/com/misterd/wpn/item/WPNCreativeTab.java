@@ -18,14 +18,13 @@ public class WPNCreativeTab {
             () -> CreativeModeTab.builder().icon(() -> new ItemStack(WPNBlocks.CORE.get()))
                     .title(Component.translatable("creativetab.wpn"))
                     .displayItems((itemDisplayParameters, output) -> {
+                        output.accept(WPNBlocks.MAGNETITE_BLOCK);
                         output.accept(WPNBlocks.CORE);
-                        output.accept(WPNBlocks.BATTERY);
                         output.accept(WPNBlocks.PLUG);
                         output.accept(WPNBlocks.POINT);
+                        output.accept(WPNBlocks.BATTERY);
                         output.accept(WPNBlocks.MAST);
-                        output.accept(WPNBlocks.MAGNETITE_BLOCK);
 
-                        output.accept(WPNItems.CONFIGURATOR);
                         output.accept(WPNItems.STATIC_CHARGE);
                         output.accept(WPNItems.FERRITE_DUST);
                         output.accept(WPNItems.CHARGED_FERRITE_DUST);

@@ -49,88 +49,81 @@ public class WPNRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_ferrite_dust", has(dust))
                 .save(output);
 
-        shaped(RecipeCategory.MISC, ferriteCore, 2)
+        shaped(RecipeCategory.MISC, ferriteCore, 4)
+                .pattern("DCD")
                 .pattern("CDC")
-                .pattern("DID")
-                .pattern("CDC")
+                .pattern("DCD")
                 .define('C', Items.COPPER_INGOT)
                 .define('D', charged)
-                .define('I', Items.IRON_INGOT)
                 .unlockedBy("has_charged_ferrite_dust", has(charged))
                 .save(output);
 
         shaped(RecipeCategory.BUILDING_BLOCKS, magnetite)
+                .pattern("DFD")
                 .pattern("FDF")
-                .pattern("DBD")
-                .pattern("FDF")
+                .pattern("DFD")
                 .define('F', ferriteCore)
                 .define('D', charged)
-                .define('B', Items.IRON_BLOCK)
                 .unlockedBy("has_ferrite_core", has(ferriteCore))
                 .save(output);
 
         shaped(RecipeCategory.MISC, WPNBlocks.CORE.get())
-                .pattern("IFI")
-                .pattern("MEM")
-                .pattern("IFI")
-                .define('I', Items.IRON_INGOT)
+                .pattern("MFM")
+                .pattern("FDF")
+                .pattern("MFM")
+                .define('D', charged)
                 .define('F', ferriteCore)
                 .define('M', magnetite)
-                .define('E', Items.ENDER_EYE)
                 .unlockedBy("has_magnetite_block", has(magnetite))
                 .save(output);
 
         shaped(RecipeCategory.MISC, WPNBlocks.BATTERY.get())
-                .pattern("IDI")
-                .pattern("FRF")
-                .pattern("IDI")
-                .define('I', Items.IRON_INGOT)
+                .pattern("MMM")
+                .pattern("D D")
+                .pattern("MMM")
+                .define('M', magnetite)
                 .define('D', charged)
+                .unlockedBy("has_ferrite_core", has(ferriteCore))
+                .save(output);
+
+        shaped(RecipeCategory.MISC, plug)
+                .pattern(" F ")
+                .pattern("FMF")
+                .pattern(" F ")
+                .define('F', ferriteCore)
+                .define('M', magnetite)
+                .unlockedBy("has_ferrite_core", has(ferriteCore))
+                .save(output);
+
+        shaped(RecipeCategory.MISC, point)
+                .pattern(" F ")
+                .pattern("FRF")
+                .pattern(" F ")
                 .define('F', ferriteCore)
                 .define('R', Items.REDSTONE_BLOCK)
                 .unlockedBy("has_ferrite_core", has(ferriteCore))
                 .save(output);
 
-        shaped(RecipeCategory.MISC, plug, 2)
-                .pattern(" F ")
-                .pattern("IRI")
-                .pattern(" F ")
-                .define('F', ferriteCore)
-                .define('I', Items.IRON_INGOT)
-                .define('R', Items.REDSTONE)
-                .unlockedBy("has_ferrite_core", has(ferriteCore))
-                .save(output);
-
-        shapeless(RecipeCategory.MISC, point)
-                .requires(plug)
-                .unlockedBy("has_plug", has(plug))
-                .save(output);
-
         shapeless(RecipeCategory.MISC, plug)
                 .requires(point)
+                .unlockedBy("has_plug", has(plug))
+                .save(output, "plug_from_plug");
+
+        shapeless(RecipeCategory.MISC, point)
+                .requires(point)
                 .unlockedBy("has_point", has(point))
-                .save(output, "plug_from_point");
+                .save(output, "point_from_point");
 
         shaped(RecipeCategory.MISC, WPNBlocks.MAST.get())
                 .pattern(" L ")
                 .pattern("FPF")
-                .pattern("IMI")
+                .pattern("DMD")
                 .define('L', Items.LIGHTNING_ROD)
                 .define('F', ferriteCore)
                 .define('P', point)
-                .define('I', Items.IRON_INGOT)
+                .define('D', charged)
                 .define('M', magnetite)
                 .unlockedBy("has_point", has(point))
-                .save(output);
-
-        shaped(RecipeCategory.TOOLS, WPNItems.CONFIGURATOR.get())
-                .pattern(" DF")
-                .pattern(" SD")
-                .pattern("S  ")
-                .define('D', charged)
-                .define('F', ferriteCore)
-                .define('S', Items.STICK)
-                .unlockedBy("has_ferrite_core", has(ferriteCore))
                 .save(output);
     }
 }

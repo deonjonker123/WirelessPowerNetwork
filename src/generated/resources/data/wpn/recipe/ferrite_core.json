@@ -3,16 +3,15 @@
   "category": "misc",
   "key": {
     "C": "minecraft:copper_ingot",
-    "D": "wpn:charged_ferrite_dust",
-    "I": "minecraft:iron_ingot"
+    "D": "wpn:charged_ferrite_dust"
   },
   "pattern": [
+    "DCD",
     "CDC",
-    "DID",
-    "CDC"
+    "DCD"
   ],
   "result": {
-    "count": 2,
+    "count": 4,
     "id": "wpn:ferrite_core"
   }
 }
