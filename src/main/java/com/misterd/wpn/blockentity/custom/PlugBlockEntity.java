@@ -1,6 +1,7 @@
 package com.misterd.wpn.blockentity.custom;
 
 import com.misterd.wpn.blockentity.WPNBlockEntities;
+import com.misterd.wpn.config.WPNConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -10,8 +11,6 @@ import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 public class PlugBlockEntity extends DeviceBlockEntity {
-    public static final int MAX_TRANSFER = 800_000;
-
     private final PlugEnergyHandler energyHandler = new PlugEnergyHandler();
     private int buffer;
 
@@ -25,7 +24,7 @@ public class PlugBlockEntity extends DeviceBlockEntity {
 
     @Override
     public int maxLimit() {
-        return MAX_TRANSFER;
+        return WPNConfig.PLUG_MAX_TRANSFER.get();
     }
 
     public int getBuffer() {

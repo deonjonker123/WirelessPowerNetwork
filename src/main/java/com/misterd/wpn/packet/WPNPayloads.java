@@ -25,6 +25,11 @@ public class WPNPayloads {
                 menu.setHistory(payload.input(), payload.output());
             }
         });
+        registrar.playToClient(DeviceListPayload.TYPE, DeviceListPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId()) {
+                menu.setDevices(payload.devices());
+            }
+        });
         registrar.playToServer(CreateNetworkPayload.TYPE, CreateNetworkPayload.STREAM_CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
                 menu.createNetwork(payload.name(), payload.color());
@@ -33,6 +38,11 @@ public class WPNPayloads {
         registrar.playToServer(UpdateNetworkPayload.TYPE, UpdateNetworkPayload.STREAM_CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
                 menu.updateNetwork(payload.name(), payload.color());
+            }
+        });
+        registrar.playToServer(DeviceActionPayload.TYPE, DeviceActionPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId() && menu.stillValid(context.player())) {
+                menu.remoteAction(payload.dimension(), payload.pos(), payload.action());
             }
         });
     }

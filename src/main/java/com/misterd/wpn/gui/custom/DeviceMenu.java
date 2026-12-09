@@ -5,15 +5,19 @@ import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
 import com.misterd.wpn.gui.WPNMenuTypes;
 import com.misterd.wpn.network.BatteryCluster;
+import com.misterd.wpn.network.DeviceEntry;
 import com.misterd.wpn.network.NetworkData;
 import com.misterd.wpn.network.NetworkEntry;
 import com.misterd.wpn.network.NetworkManager;
 import com.misterd.wpn.network.NetworkStats;
 import com.misterd.wpn.network.WPNNetwork;
+import com.misterd.wpn.packet.DeviceListPayload;
 import com.misterd.wpn.packet.NetworkListPayload;
 import com.misterd.wpn.packet.OverviewPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -38,6 +42,10 @@ public class DeviceMenu extends AbstractContainerMenu {
     public static final int BUTTON_LIMIT_UP_HUNDRED = 9;
     public static final int BUTTON_UNLINK = 10;
     public static final int BUTTON_DELETE = 11;
+    public static final int BUTTON_BYPASS = 12;
+    public static final int BUTTON_CHUNK = 13;
+    public static final int BUTTON_CHARGING = 20;
+    public static final int CHARGING_FLAGS = 5;
     public static final int BUTTON_LINK = 100;
     private static final int[] LIMIT_STEPS = {1_000, 10_000, 100_000};
     private static final int REFRESH_TICKS = 20;
@@ -51,9 +59,10 @@ public class DeviceMenu extends AbstractContainerMenu {
     private final long[] values = new long[3];
     private final long[] cached = new long[3];
     private List<NetworkEntry> networks;
+    private List<DeviceEntry> devices = List.of();
     private List<Long> inputHistory = List.of();
     private List<Long> outputHistory = List.of();
-    private int refreshTimer;
+    private int refreshTimer = REFRESH_TICKS;
     private int overviewTimer = NetworkStats.SAMPLE_TICKS;
 
     public DeviceMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
@@ -109,6 +118,14 @@ public class DeviceMenu extends AbstractContainerMenu {
         this.networks = networks;
     }
 
+    public List<DeviceEntry> devices() {
+        return devices;
+    }
+
+    public void setDevices(List<DeviceEntry> devices) {
+        this.devices = devices;
+    }
+
     public List<Long> inputHistory() {
         return inputHistory;
     }
@@ -150,6 +167,61 @@ public class DeviceMenu extends AbstractContainerMenu {
         }
     }
 
+    public void remoteAction(ResourceKey<Level> dimension, BlockPos target, int action) {
+        WPNNetwork network = ownedNetwork();
+        if (network == null || level.getServer() == null || action > BUTTON_CHUNK || action == BUTTON_DELETE) {
+            return;
+        }
+        ServerLevel targetLevel = level.getServer().getLevel(dimension);
+        if (targetLevel == null || !targetLevel.isLoaded(target) || !(targetLevel.getBlockEntity(target) instanceof DeviceBlockEntity device) || device.getNetworkId() != network.getId()) {
+            return;
+        }
+        applyAction(targetLevel, device, action);
+        refreshDevices(true);
+        refreshNetworks();
+    }
+
+    private static boolean applyAction(Level level, DeviceBlockEntity device, int id) {
+        List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, device.getBlockPos()) : List.of(device);
+        int priorityStep = switch (id) {
+            case BUTTON_PRIORITY_DOWN -> -1;
+            case BUTTON_PRIORITY_UP -> 1;
+            case BUTTON_PRIORITY_DOWN_TEN -> -10;
+            case BUTTON_PRIORITY_UP_TEN -> 10;
+            default -> 0;
+        };
+        if (priorityStep != 0) {
+            int priority = device.getPriority() + priorityStep;
+            targets.forEach(target -> target.setPriority(priority));
+            return true;
+        }
+        if (id >= BUTTON_LIMIT_DOWN && id <= BUTTON_LIMIT_UP_HUNDRED) {
+            if (device.maxLimit() <= 0 || device.isBypassLimit()) {
+                return false;
+            }
+            int step = LIMIT_STEPS[(id - BUTTON_LIMIT_DOWN) / 2];
+            device.setLimit(device.getLimit() + ((id - BUTTON_LIMIT_DOWN) % 2 == 0 ? -step : step));
+            return true;
+        }
+        if (id == BUTTON_BYPASS) {
+            if (device.maxLimit() <= 0) {
+                return false;
+            }
+            device.setBypassLimit(!device.isBypassLimit());
+            return true;
+        }
+        if (id == BUTTON_CHUNK) {
+            boolean loading = !device.isChunkLoading();
+            targets.forEach(target -> target.setChunkLoading(loading));
+            return true;
+        }
+        if (id == BUTTON_UNLINK) {
+            targets.forEach(target -> target.link(null));
+            return true;
+        }
+        return false;
+    }
+
     private @Nullable WPNNetwork ownedNetwork() {
         if (level.getServer() == null || !(device() instanceof CoreBlockEntity core)) {
             return null;
@@ -168,6 +240,17 @@ public class DeviceMenu extends AbstractContainerMenu {
         }
     }
 
+    private void refreshDevices(boolean force) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !(device() instanceof CoreBlockEntity core)) {
+            return;
+        }
+        List<DeviceEntry> latest = core.getNetworkId() == -1 ? List.of() : NetworkManager.entries(core.getNetworkId());
+        if (force || !latest.equals(devices)) {
+            devices = latest;
+            PacketDistributor.sendToPlayer(serverPlayer, new DeviceListPayload(containerId, latest));
+        }
+    }
+
     private void sendOverview(int networkId) {
         if (player instanceof ServerPlayer serverPlayer) {
             NetworkStats stats = NetworkManager.stats(networkId);
@@ -182,6 +265,7 @@ public class DeviceMenu extends AbstractContainerMenu {
         if (++refreshTimer >= REFRESH_TICKS) {
             refreshTimer = 0;
             refreshNetworks();
+            refreshDevices(false);
         }
         DeviceBlockEntity device = device();
         if (device instanceof BatteryBlockEntity) {
@@ -217,26 +301,23 @@ public class DeviceMenu extends AbstractContainerMenu {
         if (device == null || level.getServer() == null) {
             return false;
         }
-        List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, pos) : List.of(device);
-        int priorityStep = switch (id) {
-            case BUTTON_PRIORITY_DOWN -> -1;
-            case BUTTON_PRIORITY_UP -> 1;
-            case BUTTON_PRIORITY_DOWN_TEN -> -10;
-            case BUTTON_PRIORITY_UP_TEN -> 10;
-            default -> 0;
-        };
-        if (priorityStep != 0) {
-            int priority = device.getPriority() + priorityStep;
-            targets.forEach(target -> target.setPriority(priority));
-            return true;
+        if (id >= BUTTON_LINK) {
+            NetworkData data = NetworkData.get(level.getServer());
+            WPNNetwork network = data.get(id - BUTTON_LINK);
+            if (network != null && data.canAccess(player.getUUID(), network)) {
+                List<? extends DeviceBlockEntity> targets = device instanceof BatteryBlockEntity ? BatteryCluster.members(level, pos) : List.of(device);
+                targets.forEach(target -> target.link(network));
+                refreshNetworks();
+                return true;
+            }
+            return false;
         }
-        if (id >= BUTTON_LIMIT_DOWN && id <= BUTTON_LIMIT_UP_HUNDRED) {
-            int step = LIMIT_STEPS[(id - BUTTON_LIMIT_DOWN) / 2];
-            device.setLimit(device.getLimit() + ((id - BUTTON_LIMIT_DOWN) % 2 == 0 ? -step : step));
-            return true;
-        }
-        if (id == BUTTON_UNLINK) {
-            targets.forEach(target -> target.link(null));
+        if (id >= BUTTON_CHARGING && id < BUTTON_CHARGING + CHARGING_FLAGS) {
+            WPNNetwork network = ownedNetwork();
+            if (network == null) {
+                return false;
+            }
+            NetworkData.get(level.getServer()).toggleCharging(network, 1 << (id - BUTTON_CHARGING));
             refreshNetworks();
             return true;
         }
@@ -248,18 +329,15 @@ public class DeviceMenu extends AbstractContainerMenu {
             NetworkData.get(level.getServer()).delete(network.getId());
             device.link(null);
             refreshNetworks();
+            refreshDevices(true);
             return true;
         }
-        if (id >= BUTTON_LINK) {
-            NetworkData data = NetworkData.get(level.getServer());
-            WPNNetwork network = data.get(id - BUTTON_LINK);
-            if (network != null && data.canAccess(player.getUUID(), network)) {
-                targets.forEach(target -> target.link(network));
-                refreshNetworks();
-                return true;
-            }
+        boolean changed = applyAction(level, device, id);
+        if (changed && id == BUTTON_UNLINK) {
+            refreshNetworks();
+            refreshDevices(true);
         }
-        return false;
+        return changed;
     }
 
     @Override

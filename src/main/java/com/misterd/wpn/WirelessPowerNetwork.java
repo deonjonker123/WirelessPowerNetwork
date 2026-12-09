@@ -5,6 +5,7 @@ import com.misterd.wpn.blockentity.WPNBlockEntities;
 import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.client.NetworkTintSource;
 import com.misterd.wpn.component.WPNDataComponents;
+import com.misterd.wpn.config.WPNConfig;
 import com.misterd.wpn.entity.WPNEntities;
 import com.misterd.wpn.gui.WPNMenuTypes;
 import com.misterd.wpn.gui.custom.DeviceScreen;
@@ -18,6 +19,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -36,6 +38,7 @@ public class WirelessPowerNetwork {
         WPNDataComponents.register(modEventBus);
         WPNBlockEntities.register(modEventBus);
         WPNMenuTypes.register(modEventBus);
+        modContainer.registerConfig(ModConfig.Type.SERVER, WPNConfig.SPEC);
     }
 
     @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
@@ -44,6 +47,7 @@ public class WirelessPowerNetwork {
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(WPNEntities.STATIC_CHARGE.get(), ThrownItemRenderer::new);
         }
+
         @SubscribeEvent
         public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
             event.register(List.of(new NetworkTintSource()), WPNBlocks.CORE.get(), WPNBlocks.BATTERY.get(), WPNBlocks.PLUG.get(), WPNBlocks.POINT.get());

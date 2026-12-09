@@ -3,6 +3,7 @@ package com.misterd.wpn.blockentity.custom;
 import com.misterd.wpn.component.NetworkLink;
 import com.misterd.wpn.component.WPNDataComponents;
 import com.misterd.wpn.network.NetworkManager;
+import com.misterd.wpn.network.WPNChunkLoading;
 import com.misterd.wpn.network.WPNNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -32,6 +33,8 @@ public abstract class DeviceBlockEntity extends BlockEntity {
     private boolean online;
     private int priority;
     private int limit = -1;
+    private boolean bypassLimit;
+    private boolean chunkLoading;
     private long transferred;
     private long lastTransfer;
 
@@ -102,13 +105,39 @@ public abstract class DeviceBlockEntity extends BlockEntity {
     }
 
     public int getLimit() {
+        if (bypassLimit) {
+            return maxLimit();
+        }
         return limit < 0 ? maxLimit() : Math.min(limit, maxLimit());
     }
 
     public void setLimit(int limit) {
         int clamped = Mth.clamp(limit, 0, maxLimit());
-        if (clamped != getLimit()) {
+        if (clamped != this.limit) {
             this.limit = clamped;
+            sync();
+        }
+    }
+
+    public boolean isBypassLimit() {
+        return bypassLimit;
+    }
+
+    public void setBypassLimit(boolean bypassLimit) {
+        if (this.bypassLimit != bypassLimit) {
+            this.bypassLimit = bypassLimit;
+            sync();
+        }
+    }
+
+    public boolean isChunkLoading() {
+        return chunkLoading;
+    }
+
+    public void setChunkLoading(boolean chunkLoading) {
+        if (this.chunkLoading != chunkLoading) {
+            this.chunkLoading = chunkLoading;
+            WPNChunkLoading.force(level, worldPosition, chunkLoading);
             sync();
         }
     }
@@ -157,6 +186,14 @@ public abstract class DeviceBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (chunkLoading) {
+            WPNChunkLoading.force(level, pos, false);
+        }
+    }
+
+    @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt("network", networkId);
@@ -164,6 +201,8 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         output.putBoolean("online", online);
         output.putInt("priority", priority);
         output.putInt("limit", limit);
+        output.putBoolean("bypass_limit", bypassLimit);
+        output.putBoolean("chunk_loading", chunkLoading);
     }
 
     @Override
@@ -174,6 +213,8 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         online = input.getBooleanOr("online", false);
         priority = input.getIntOr("priority", 0);
         limit = input.getIntOr("limit", -1);
+        bypassLimit = input.getBooleanOr("bypass_limit", false);
+        chunkLoading = input.getBooleanOr("chunk_loading", false);
         if (level != null && level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_IMMEDIATE);
         }

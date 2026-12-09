@@ -1,6 +1,7 @@
 package com.misterd.wpn.blockentity.custom;
 
 import com.misterd.wpn.blockentity.WPNBlockEntities;
+import com.misterd.wpn.config.WPNConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -15,8 +16,6 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public class PointBlockEntity extends DeviceBlockEntity {
-    public static final int MAX_TRANSFER = 800_000;
-
     private final Map<Direction, BlockCapabilityCache<EnergyHandler, @Nullable Direction>> caches = new EnumMap<>(Direction.class);
 
     public PointBlockEntity(BlockPos pos, BlockState state) {
@@ -25,7 +24,7 @@ public class PointBlockEntity extends DeviceBlockEntity {
 
     @Override
     public int maxLimit() {
-        return MAX_TRANSFER;
+        return WPNConfig.POINT_MAX_TRANSFER.get();
     }
 
     public long push(long budget) {

@@ -46,7 +46,7 @@ public class NetworkData extends SavedData {
 
     public WPNNetwork create(UUID owner, String name, int color) {
         int id = nextId++;
-        WPNNetwork network = new WPNNetwork(id, sanitize(name, id), color & 0xFFFFFF, owner);
+        WPNNetwork network = new WPNNetwork(id, sanitize(name, id), color & 0xFFFFFF, owner, WPNNetwork.DEFAULT_CHARGING);
         networks.put(id, network);
         setDirty();
         return network;
@@ -55,6 +55,11 @@ public class NetworkData extends SavedData {
     public void update(WPNNetwork network, String name, int color) {
         network.setName(sanitize(name, network.getId()));
         network.setColor(color & 0xFFFFFF);
+        setDirty();
+    }
+
+    public void toggleCharging(WPNNetwork network, int flag) {
+        network.setCharging(network.getCharging() ^ flag);
         setDirty();
     }
 
@@ -76,7 +81,7 @@ public class NetworkData extends SavedData {
         return networks.values().stream()
                 .filter(network -> canAccess(player, network))
                 .sorted(Comparator.comparingInt(WPNNetwork::getId))
-                .map(network -> new NetworkEntry(network.getId(), network.getName(), network.getColor(), NetworkManager.isOnline(network.getId()), NetworkManager.deviceCount(network.getId())))
+                .map(network -> new NetworkEntry(network.getId(), network.getName(), network.getColor(), NetworkManager.isOnline(network.getId()), NetworkManager.deviceCount(network.getId()), network.getCharging()))
                 .toList();
     }
 

@@ -6,18 +6,29 @@ import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
 import com.misterd.wpn.blockentity.custom.PlugBlockEntity;
 import com.misterd.wpn.blockentity.custom.PointBlockEntity;
+import com.misterd.wpn.config.WPNConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,9 +36,11 @@ import java.util.Set;
 
 @EventBusSubscriber(modid = WirelessPowerNetwork.MODID)
 public class NetworkManager {
+    private static final int HOTBAR_SIZE = 9;
     private static final Map<Integer, Set<DeviceBlockEntity>> DEVICES = new HashMap<>();
     private static final Map<Integer, NetworkStats> STATS = new HashMap<>();
     private static final Comparator<DeviceBlockEntity> BY_PRIORITY = Comparator.comparingInt(DeviceBlockEntity::getPriority).reversed();
+    private static final Comparator<DeviceEntry> ENTRY_ORDER = Comparator.comparingInt(DeviceEntry::type).thenComparingLong(entry -> entry.pos().asLong());
 
     public static void add(DeviceBlockEntity device) {
         DEVICES.computeIfAbsent(device.getNetworkId(), id -> new LinkedHashSet<>()).add(device);
@@ -81,6 +94,40 @@ public class NetworkManager {
         return STATS.get(id);
     }
 
+    public static List<DeviceEntry> entries(int id) {
+        List<DeviceEntry> entries = new ArrayList<>();
+        Map<GlobalPos, List<BatteryBlockEntity>> clusters = new LinkedHashMap<>();
+        for (DeviceBlockEntity device : DEVICES.getOrDefault(id, Set.of())) {
+            Level level = device.getLevel();
+            if (level == null) {
+                continue;
+            }
+            if (device instanceof BatteryBlockEntity battery) {
+                BlockPos origin = battery.getClusterOrigin();
+                clusters.computeIfAbsent(GlobalPos.of(level.dimension(), origin != null ? origin : battery.getBlockPos()), key -> new ArrayList<>()).add(battery);
+            } else {
+                long stored = device instanceof PlugBlockEntity plug ? plug.getBuffer() : 0;
+                entries.add(DeviceEntry.of(level.dimension(), device, 1, device.getLastTransfer(), stored));
+            }
+        }
+        for (Map.Entry<GlobalPos, List<BatteryBlockEntity>> cluster : clusters.entrySet()) {
+            List<BatteryBlockEntity> members = cluster.getValue();
+            BatteryBlockEntity representative = members.getFirst();
+            long stored = 0;
+            long transfer = 0;
+            for (BatteryBlockEntity battery : members) {
+                stored += battery.getEnergy();
+                transfer += battery.getLastTransfer();
+                if (battery.getBlockPos().equals(cluster.getKey().pos())) {
+                    representative = battery;
+                }
+            }
+            entries.add(DeviceEntry.of(cluster.getKey().dimension(), representative, members.size(), transfer, stored));
+        }
+        entries.sort(ENTRY_ORDER);
+        return entries;
+    }
+
     public static void placed(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel serverLevel) || !(level.getBlockEntity(pos) instanceof DeviceBlockEntity device)) {
             return;
@@ -95,7 +142,8 @@ public class NetworkManager {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        NetworkData data = NetworkData.get(event.getServer());
+        MinecraftServer server = event.getServer();
+        NetworkData data = NetworkData.get(server);
         for (int id : List.copyOf(DEVICES.keySet())) {
             Set<DeviceBlockEntity> group = DEVICES.get(id);
             if (group == null) {
@@ -111,7 +159,7 @@ public class NetworkManager {
             for (DeviceBlockEntity device : devices) {
                 device.setColor(network.getColor());
             }
-            long[] moved = tick(devices);
+            long[] moved = tick(server, network, devices);
             STATS.computeIfAbsent(id, key -> new NetworkStats()).record(moved[0], moved[1]);
         }
     }
@@ -122,14 +170,16 @@ public class NetworkManager {
         STATS.clear();
     }
 
-    private static long[] tick(List<DeviceBlockEntity> devices) {
+    private static long[] tick(MinecraftServer server, WPNNetwork network, List<DeviceBlockEntity> devices) {
         List<PlugBlockEntity> plugs = new ArrayList<>();
         List<PointBlockEntity> points = new ArrayList<>();
         List<BatteryBlockEntity> batteries = new ArrayList<>();
+        Level coreLevel = null;
         int cores = 0;
         for (DeviceBlockEntity device : devices) {
             if (device instanceof CoreBlockEntity) {
                 cores++;
+                coreLevel = device.getLevel();
             } else if (device instanceof PlugBlockEntity plug) {
                 plugs.add(plug);
             } else if (device instanceof PointBlockEntity point) {
@@ -164,6 +214,7 @@ public class NetworkManager {
             }
             sent += point.push(available - sent);
         }
+        sent += charge(server, network, coreLevel, available - sent);
         long output = sent;
         long input = 0;
         for (PlugBlockEntity plug : plugs) {
@@ -187,5 +238,54 @@ public class NetworkManager {
             }
         }
         return new long[]{input, output};
+    }
+
+    private static long charge(MinecraftServer server, WPNNetwork network, @Nullable Level coreLevel, long budget) {
+        if (budget <= 0 || !network.charges(WPNNetwork.CHARGE_ENABLED)) {
+            return 0;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(network.getOwner());
+        if (player == null || player.isSpectator()) {
+            return 0;
+        }
+        if (!WPNConfig.WIRELESS_CROSS_DIMENSION.get() && (coreLevel == null || !player.level().dimension().equals(coreLevel.dimension()))) {
+            return 0;
+        }
+        long remaining = Math.min(budget, WPNConfig.WIRELESS_CHARGE_RATE.get());
+        long charged = 0;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot <= Inventory.SLOT_OFFHAND && remaining > 0; slot++) {
+            if (!network.charges(slotFlag(slot))) {
+                continue;
+            }
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            EnergyHandler handler = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forPlayerSlot(player, slot));
+            if (handler == null) {
+                continue;
+            }
+            try (Transaction transaction = Transaction.openRoot()) {
+                int inserted = handler.insert((int) Math.min(remaining, Integer.MAX_VALUE), transaction);
+                transaction.commit();
+                remaining -= inserted;
+                charged += inserted;
+            }
+        }
+        return charged;
+    }
+
+    private static int slotFlag(int slot) {
+        if (slot < HOTBAR_SIZE) {
+            return WPNNetwork.CHARGE_HOTBAR;
+        }
+        if (slot < Inventory.INVENTORY_SIZE) {
+            return WPNNetwork.CHARGE_INVENTORY;
+        }
+        if (slot < Inventory.SLOT_OFFHAND) {
+            return WPNNetwork.CHARGE_ARMOR;
+        }
+        return WPNNetwork.CHARGE_OFFHAND;
     }
 }
