@@ -1,0 +1,82 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "wpn:block/point_node",
+    "node": "wpn:block/point_node",
+    "overlay": "wpn:block/point_overlay",
+    "arm": "wpn:block/arm",
+    "flange": "wpn:block/flange"
+  },
+  "elements": [
+    {
+      "from": [5, 5, 5],
+      "to": [11, 11, 11],
+      "faces": {
+        "north": {"texture": "#node"},
+        "south": {"texture": "#node"},
+        "east": {"texture": "#node"},
+        "west": {"texture": "#node"},
+        "up": {"texture": "#node"},
+        "down": {"texture": "#node"}
+      }
+    },
+    {
+      "from": [5, 5, 5],
+      "to": [11, 11, 11],
+      "light_emission": 15,
+      "faces": {
+        "north": {"texture": "#overlay", "tintindex": 0},
+        "south": {"texture": "#overlay", "tintindex": 0},
+        "east": {"texture": "#overlay", "tintindex": 0},
+        "west": {"texture": "#overlay", "tintindex": 0},
+        "up": {"texture": "#overlay", "tintindex": 0},
+        "down": {"texture": "#overlay", "tintindex": 0}
+      }
+    },
+    {
+      "from": [6, 6, 1],
+      "to": [10, 10, 5],
+      "faces": {
+        "east": {"texture": "#arm"},
+        "west": {"texture": "#arm"},
+        "up": {"texture": "#arm"},
+        "down": {"texture": "#arm"}
+      }
+    },
+    {
+      "from": [4, 4, 0],
+      "to": [12, 12, 1],
+      "faces": {
+        "north": {"texture": "#flange"},
+        "south": {"texture": "#flange"},
+        "east": {"texture": "#flange"},
+        "west": {"texture": "#flange"},
+        "up": {"texture": "#flange"},
+        "down": {"texture": "#flange"}
+      }
+    },
+    {
+      "from": [6, 6, 11],
+      "to": [10, 10, 15],
+      "faces": {
+        "east": {"texture": "#arm"},
+        "west": {"texture": "#arm"},
+        "up": {"texture": "#arm"},
+        "down": {"texture": "#arm"}
+      }
+    },
+    {
+      "from": [4, 4, 15],
+      "to": [12, 12, 16],
+      "faces": {
+        "north": {"texture": "#flange"},
+        "south": {"texture": "#flange"},
+        "east": {"texture": "#flange"},
+        "west": {"texture": "#flange"},
+        "up": {"texture": "#flange"},
+        "down": {"texture": "#flange"}
+      }
+    }
+  ]
+}

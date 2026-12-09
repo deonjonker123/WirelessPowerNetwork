@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "wpn:block/plug_node",
+    "node": "wpn:block/plug_node",
+    "overlay": "wpn:block/plug_overlay"
+  },
+  "elements": [
+    {
+      "from": [4, 4, 4],
+      "to": [12, 12, 12],
+      "faces": {
+        "north": {"texture": "#node"},
+        "south": {"texture": "#node"},
+        "east": {"texture": "#node"},
+        "west": {"texture": "#node"},
+        "up": {"texture": "#node"},
+        "down": {"texture": "#node"}
+      }
+    },
+    {
+      "from": [4, 4, 4],
+      "to": [12, 12, 12],
+      "light_emission": 15,
+      "faces": {
+        "north": {"texture": "#overlay", "tintindex": 0},
+        "south": {"texture": "#overlay", "tintindex": 0},
+        "east": {"texture": "#overlay", "tintindex": 0},
+        "west": {"texture": "#overlay", "tintindex": 0},
+        "up": {"texture": "#overlay", "tintindex": 0},
+        "down": {"texture": "#overlay", "tintindex": 0}
+      }
+    }
+  ]
+}

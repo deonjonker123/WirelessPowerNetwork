@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "wpn:block/arm",
+    "arm": "wpn:block/arm",
+    "flange": "wpn:block/flange"
+  },
+  "elements": [
+    {
+      "from": [6, 6, 1],
+      "to": [10, 10, 5],
+      "faces": {
+        "east": {"texture": "#arm"},
+        "west": {"texture": "#arm"},
+        "up": {"texture": "#arm"},
+        "down": {"texture": "#arm"}
+      }
+    },
+    {
+      "from": [4, 4, 0],
+      "to": [12, 12, 1],
+      "faces": {
+        "north": {"texture": "#flange", "cullface": "north"},
+        "south": {"texture": "#flange"},
+        "east": {"texture": "#flange"},
+        "west": {"texture": "#flange"},
+        "up": {"texture": "#flange"},
+        "down": {"texture": "#flange"}
+      }
+    }
+  ]
+}

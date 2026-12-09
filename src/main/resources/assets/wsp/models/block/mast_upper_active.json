@@ -1,0 +1,59 @@
+{
+	"format_version": "26.3",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/block",
+	"textures": {
+		"3": "wpn:block/mast_rod",
+		"4": "wpn:block/mast_casing_top",
+		"particle": "wpn:block/mast_casing",
+		"casing": "wpn:block/mast_casing",
+		"tip": "wpn:block/mast_tip_active"
+	},
+	"elements": [
+		{
+			"from": [4, 0, 4],
+			"to": [12, 6, 12],
+			"faces": {
+				"north": {"uv": [4, 2, 12, 8], "texture": "#casing"},
+				"east": {"uv": [4, 2, 12, 8], "texture": "#casing"},
+				"south": {"uv": [4, 2, 12, 8], "texture": "#casing"},
+				"west": {"uv": [4, 2, 12, 8], "texture": "#casing"}
+			}
+		},
+		{
+			"from": [3, 6, 3],
+			"to": [13, 8, 13],
+			"faces": {
+				"north": {"uv": [3, 11, 13, 13], "texture": "#casing"},
+				"east": {"uv": [3, 11, 13, 13], "texture": "#casing"},
+				"south": {"uv": [3, 11, 13, 13], "texture": "#casing"},
+				"west": {"uv": [3, 11, 13, 13], "texture": "#casing"},
+				"up": {"uv": [3, 3, 13, 13], "texture": "#4"},
+				"down": {"uv": [3, 3, 13, 13], "texture": "#4"}
+			}
+		},
+		{
+			"from": [7, 8, 7],
+			"to": [9, 13, 9],
+			"faces": {
+				"north": {"uv": [0, 4, 2, 9], "texture": "#3"},
+				"east": {"uv": [0, 4, 2, 9], "texture": "#3"},
+				"south": {"uv": [0, 4, 2, 9], "texture": "#3"},
+				"west": {"uv": [0, 4, 2, 9], "texture": "#3"}
+			}
+		},
+		{
+			"from": [6, 13, 6],
+			"to": [10, 16, 10],
+			"light_emission": 15,
+			"faces": {
+				"north": {"uv": [6, 6, 10, 9], "texture": "#tip", "tintindex": 0},
+				"east": {"uv": [6, 6, 10, 9], "texture": "#tip", "tintindex": 0},
+				"south": {"uv": [6, 6, 10, 9], "texture": "#tip", "tintindex": 0},
+				"west": {"uv": [6, 6, 10, 9], "texture": "#tip", "tintindex": 0},
+				"up": {"uv": [6, 6, 10, 10], "texture": "#tip", "tintindex": 0},
+				"down": {"uv": [0, 0, 4, 4], "texture": "#3", "tintindex": 0}
+			}
+		}
+	]
+}

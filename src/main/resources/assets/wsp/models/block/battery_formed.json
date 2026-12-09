@@ -1,0 +1,7 @@
+{
+  "parent": "wpn:block/battery",
+  "textures": {
+    "particle": "wpn:block/battery_formed",
+    "base": "wpn:block/battery_formed"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "wpn:block/battery",
+    "base": "wpn:block/battery",
+    "overlay": "wpn:block/battery_overlay"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {"texture": "#base", "cullface": "north"},
+        "south": {"texture": "#base", "cullface": "south"},
+        "east": {"texture": "#base", "cullface": "east"},
+        "west": {"texture": "#base", "cullface": "west"},
+        "up": {"texture": "#base", "cullface": "up"},
+        "down": {"texture": "#base", "cullface": "down"}
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "light_emission": 15,
+      "faces": {
+        "north": {"texture": "#overlay", "cullface": "north", "tintindex": 0},
+        "south": {"texture": "#overlay", "cullface": "south", "tintindex": 0},
+        "east": {"texture": "#overlay", "cullface": "east", "tintindex": 0},
+        "west": {"texture": "#overlay", "cullface": "west", "tintindex": 0},
+        "up": {"texture": "#overlay", "cullface": "up", "tintindex": 0},
+        "down": {"texture": "#overlay", "cullface": "down", "tintindex": 0}
+      }
+    }
+  ]
+}
