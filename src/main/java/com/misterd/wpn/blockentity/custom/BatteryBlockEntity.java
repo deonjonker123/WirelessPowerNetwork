@@ -9,7 +9,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -18,9 +18,21 @@ public class BatteryBlockEntity extends DeviceBlockEntity {
     public static final long TRANSFER = 10_000;
 
     private long energy;
+    private @Nullable BlockPos clusterOrigin;
 
     public BatteryBlockEntity(BlockPos pos, BlockState state) {
         super(WPNBlockEntities.BATTERY.get(), pos, state);
+    }
+
+    public long getEnergy() {
+        return energy;
+    }
+
+    public void setEnergy(long energy) {
+        if (this.energy != energy) {
+            this.energy = energy;
+            setChanged();
+        }
     }
 
     public long getExtractable() {
@@ -35,27 +47,17 @@ public class BatteryBlockEntity extends DeviceBlockEntity {
         long drained = Math.min(amount, getExtractable());
         if (drained > 0) {
             energy -= drained;
+            addTransferred(drained);
             setChanged();
         }
         return drained;
     }
 
     public void receive(long amount) {
-        if (amount > 0) {
-            energy = Math.min(energy + amount, CAPACITY);
-            setChanged();
-        }
-    }
-
-    private @Nullable BlockPos clusterOrigin;
-
-    public long getEnergy() {
-        return energy;
-    }
-
-    public void setEnergy(long energy) {
-        if (this.energy != energy) {
-            this.energy = energy;
+        long accepted = Math.min(amount, CAPACITY - energy);
+        if (accepted > 0) {
+            energy += accepted;
+            addTransferred(accepted);
             setChanged();
         }
     }

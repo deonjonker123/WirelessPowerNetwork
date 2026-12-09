@@ -9,7 +9,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -72,6 +71,35 @@ public class BatteryCluster {
                 level.setBlock(pos, updated, Block.UPDATE_CLIENTS);
             }
         }
+    }
+
+    public static List<BatteryBlockEntity> members(Level level, BlockPos start) {
+        List<BatteryBlockEntity> result = new ArrayList<>();
+        if (!(level.getBlockEntity(start) instanceof BatteryBlockEntity first)) {
+            return result;
+        }
+        BlockPos origin = first.getClusterOrigin();
+        if (origin == null) {
+            result.add(first);
+            return result;
+        }
+        Set<BlockPos> seen = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        seen.add(start.immutable());
+        queue.add(start.immutable());
+        while (!queue.isEmpty()) {
+            BlockPos pos = queue.poll();
+            if (level.getBlockEntity(pos) instanceof BatteryBlockEntity battery && origin.equals(battery.getClusterOrigin())) {
+                result.add(battery);
+                for (Direction direction : Direction.values()) {
+                    BlockPos next = pos.relative(direction);
+                    if (level.isLoaded(next) && seen.add(next)) {
+                        queue.add(next);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     public static int neighborNetwork(Level level, BlockPos pos) {

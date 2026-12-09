@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,10 +24,16 @@ import org.jspecify.annotations.Nullable;
 
 public abstract class DeviceBlockEntity extends BlockEntity {
     public static final int UNLINKED_COLOR = 0x3A3A3A;
+    public static final int MIN_PRIORITY = -100;
+    public static final int MAX_PRIORITY = 100;
 
     private int networkId = -1;
     private int color = UNLINKED_COLOR;
     private boolean online;
+    private int priority;
+    private int limit = -1;
+    private long transferred;
+    private long lastTransfer;
 
     protected DeviceBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -57,11 +64,55 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         onLinked();
     }
 
+    protected void onLinked() {
+    }
+
     public void setOnline(boolean online) {
         if (this.online != online) {
             this.online = online;
             sync();
         }
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        int clamped = Mth.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
+        if (clamped != this.priority) {
+            this.priority = clamped;
+            sync();
+        }
+    }
+
+    public int maxLimit() {
+        return 0;
+    }
+
+    public int getLimit() {
+        return limit < 0 ? maxLimit() : Math.min(limit, maxLimit());
+    }
+
+    public void setLimit(int limit) {
+        int clamped = Mth.clamp(limit, 0, maxLimit());
+        if (clamped != getLimit()) {
+            this.limit = clamped;
+            sync();
+        }
+    }
+
+    protected void addTransferred(long amount) {
+        transferred += amount;
+    }
+
+    public void endTick() {
+        lastTransfer = transferred;
+        transferred = 0;
+    }
+
+    public long getLastTransfer() {
+        return lastTransfer;
     }
 
     public int getTintColor() {
@@ -76,9 +127,6 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
-    }
-
-    protected void onLinked() {
     }
 
     @Override
@@ -103,6 +151,8 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         output.putInt("network", networkId);
         output.putInt("color", color);
         output.putBoolean("online", online);
+        output.putInt("priority", priority);
+        output.putInt("limit", limit);
     }
 
     @Override
@@ -111,6 +161,8 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         networkId = input.getIntOr("network", -1);
         color = input.getIntOr("color", UNLINKED_COLOR);
         online = input.getBooleanOr("online", false);
+        priority = input.getIntOr("priority", 0);
+        limit = input.getIntOr("limit", -1);
         if (level != null && level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_IMMEDIATE);
         }

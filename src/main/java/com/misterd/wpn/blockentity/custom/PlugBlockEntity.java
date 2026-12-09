@@ -10,7 +10,7 @@ import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 public class PlugBlockEntity extends DeviceBlockEntity {
-    public static final int CAPACITY = 800_000;
+    public static final int MAX_TRANSFER = 800_000;
 
     private final PlugEnergyHandler energyHandler = new PlugEnergyHandler();
     private int buffer;
@@ -23,6 +23,11 @@ public class PlugBlockEntity extends DeviceBlockEntity {
         return energyHandler;
     }
 
+    @Override
+    public int maxLimit() {
+        return MAX_TRANSFER;
+    }
+
     public int getBuffer() {
         return buffer;
     }
@@ -31,6 +36,7 @@ public class PlugBlockEntity extends DeviceBlockEntity {
         int drained = (int) Math.min(amount, buffer);
         if (drained > 0) {
             buffer -= drained;
+            addTransferred(drained);
             setChanged();
         }
         return drained;
@@ -56,12 +62,12 @@ public class PlugBlockEntity extends DeviceBlockEntity {
 
         @Override
         public long getCapacityAsLong() {
-            return CAPACITY;
+            return getLimit();
         }
 
         @Override
         public int insert(int amount, TransactionContext transaction) {
-            int accepted = Math.min(amount, CAPACITY - buffer);
+            int accepted = Math.min(amount, getLimit() - buffer);
             if (accepted <= 0) {
                 return 0;
             }

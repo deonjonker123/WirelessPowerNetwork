@@ -23,11 +23,16 @@ public class PointBlockEntity extends DeviceBlockEntity {
         super(WPNBlockEntities.POINT.get(), pos, state);
     }
 
+    @Override
+    public int maxLimit() {
+        return MAX_TRANSFER;
+    }
+
     public long push(long budget) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return 0;
         }
-        int limit = (int) Math.min(budget, MAX_TRANSFER);
+        int limit = (int) Math.min(budget, getLimit());
         long pushed = 0;
         for (Direction direction : Direction.values()) {
             if (limit <= 0) {
@@ -48,6 +53,7 @@ public class PointBlockEntity extends DeviceBlockEntity {
                 pushed += inserted;
             }
         }
+        addTransferred(pushed);
         return pushed;
     }
 }

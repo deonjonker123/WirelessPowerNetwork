@@ -18,6 +18,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Set;
 @EventBusSubscriber(modid = WirelessPowerNetwork.MODID)
 public class NetworkManager {
     private static final Map<Integer, Set<DeviceBlockEntity>> DEVICES = new HashMap<>();
+    private static final Comparator<DeviceBlockEntity> BY_PRIORITY = Comparator.comparingInt(DeviceBlockEntity::getPriority).reversed();
 
     public static void add(DeviceBlockEntity device) {
         DEVICES.computeIfAbsent(device.getNetworkId(), id -> new LinkedHashSet<>()).add(device);
@@ -93,11 +95,15 @@ public class NetworkManager {
         BatteryCluster.balance(batteries);
         boolean online = cores == 1;
         for (DeviceBlockEntity device : devices) {
+            device.endTick();
             device.setOnline(online);
         }
         if (!online) {
             return;
         }
+        plugs.sort(BY_PRIORITY);
+        points.sort(BY_PRIORITY);
+        batteries.sort(BY_PRIORITY);
         long available = 0;
         for (PlugBlockEntity plug : plugs) {
             available += plug.getBuffer();
@@ -115,8 +121,8 @@ public class NetworkManager {
         for (PlugBlockEntity plug : plugs) {
             sent -= plug.drain(sent);
         }
-        for (BatteryBlockEntity battery : batteries) {
-            sent -= battery.drain(sent);
+        for (int i = batteries.size() - 1; i >= 0; i--) {
+            sent -= batteries.get(i).drain(sent);
         }
         for (BatteryBlockEntity battery : batteries) {
             long room = battery.getReceivable();

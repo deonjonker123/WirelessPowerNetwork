@@ -12,6 +12,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,5 +64,17 @@ public class NetworkData extends SavedData {
         networks.put(network.getId(), network);
         setDirty();
         return network;
+    }
+
+    public List<NetworkEntry> accessible(UUID player) {
+        return networks.values().stream()
+                .filter(network -> canAccess(player, network))
+                .sorted(Comparator.comparingInt(WPNNetwork::getId))
+                .map(network -> new NetworkEntry(network.getId(), network.getName(), network.getColor()))
+                .toList();
+    }
+
+    public boolean canAccess(UUID player, WPNNetwork network) {
+        return network.getOwner().equals(player);
     }
 }

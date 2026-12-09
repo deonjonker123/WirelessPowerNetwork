@@ -6,6 +6,8 @@ import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.client.NetworkTintSource;
 import com.misterd.wpn.component.WPNDataComponents;
 import com.misterd.wpn.entity.WPNEntities;
+import com.misterd.wpn.gui.WPNMenuTypes;
+import com.misterd.wpn.gui.custom.DeviceScreen;
 import com.misterd.wpn.item.WPNCreativeTab;
 import com.misterd.wpn.item.WPNItems;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
@@ -18,6 +20,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 import java.util.List;
 
@@ -32,6 +35,7 @@ public class WirelessPowerNetwork {
         WPNCreativeTab.register(modEventBus);
         WPNDataComponents.register(modEventBus);
         WPNBlockEntities.register(modEventBus);
+        WPNMenuTypes.register(modEventBus);
     }
 
     @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
@@ -48,6 +52,11 @@ public class WirelessPowerNetwork {
         @SubscribeEvent
         public static void registerItemTints(RegisterColorHandlersEvent.ItemTintSources event) {
             event.register(Identifier.fromNamespaceAndPath(MODID, "network"), NetworkItemTint.MAP_CODEC);
+        }
+
+        @SubscribeEvent
+        public static void registerScreens(RegisterMenuScreensEvent event) {
+            event.register(WPNMenuTypes.DEVICE_MENU.get(), DeviceScreen::new);
         }
     }
 }

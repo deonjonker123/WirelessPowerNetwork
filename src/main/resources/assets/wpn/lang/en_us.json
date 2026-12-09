@@ -19,5 +19,15 @@
   "jei.wpn.drop_hammer": "Drop the Hammer",
   "jei.wpn.drop_hammer.info": "Left-click the obsidian to drop it. Drop 1–8 blocks; 5+ gives ×2 dust. Magnetite sends the obsidian back up.",
   "jei.wpn.lightning_charging": "Ride the Lightning",
-  "jei.wpn.lightning_charging.info": "Put a lightning rod on a full water cauldron. Strike it with a Static Charge, a Channeling trident in a storm, or natural lightning. Charges all dust in the cauldron."
+  "jei.wpn.lightning_charging.info": "Put a lightning rod on a full water cauldron. Strike it with a Static Charge, a Channeling trident in a storm, or natural lightning. Charges all dust in the cauldron.",
+
+  "gui.wpn.tab.network": "Network",
+  "gui.wpn.tab.settings": "Settings",
+  "gui.wpn.device.no_networks": "No networks. Place a Core.",
+  "gui.wpn.device.disconnect": "Disconnect",
+  "gui.wpn.device.priority": "Priority",
+  "gui.wpn.device.limit": "Transfer Limit",
+  "gui.wpn.device.throughput": "Throughput: %s FE/t",
+  "gui.wpn.device.stored": "Stored: %s / %s FE",
+  "gui.wpn.energy.rate": "%s FE/t"
 }
