@@ -36,7 +36,7 @@ public class MastBlockEntity extends DeviceBlockEntity {
     public static final int DEFAULT_EXTENT = 4;
     public static final int AREA_BITS = 7;
     public static final int AREA_MASK = (1 << AREA_BITS) - 1;
-    private static final int ARC_MIN_TICKS = 100;
+    private static final int ARC_MIN_TICKS = 20;
     private static final int ARC_RANDOM_TICKS = 200;
 
     private final int[] extents = new int[6];
