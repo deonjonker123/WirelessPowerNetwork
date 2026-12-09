@@ -2,6 +2,7 @@ package com.misterd.wpn.packet;
 
 import com.misterd.wpn.WirelessPowerNetwork;
 import com.misterd.wpn.client.CameraShake;
+import com.misterd.wpn.client.MastArc;
 import com.misterd.wpn.gui.custom.DeviceMenu;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -20,6 +21,8 @@ public class WPNPayloads {
                 menu.setNetworks(payload.networks());
             }
         });
+        registrar.playToClient(MastArcPayload.TYPE, MastArcPayload.STREAM_CODEC, (payload, context) ->
+                MastArc.start(payload.mast(), payload.target(), payload.color()));
         registrar.playToClient(OverviewPayload.TYPE, OverviewPayload.STREAM_CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof DeviceMenu menu && menu.containerId == payload.containerId()) {
                 menu.setHistory(payload.input(), payload.output());

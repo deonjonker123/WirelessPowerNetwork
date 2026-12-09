@@ -3,6 +3,7 @@ package com.misterd.wpn.gui.custom;
 import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
 import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
+import com.misterd.wpn.blockentity.custom.MastBlockEntity;
 import com.misterd.wpn.gui.WPNMenuTypes;
 import com.misterd.wpn.network.BatteryCluster;
 import com.misterd.wpn.network.DeviceEntry;
@@ -18,6 +19,7 @@ import com.misterd.wpn.packet.MemberListPayload;
 import com.misterd.wpn.packet.NetworkListPayload;
 import com.misterd.wpn.packet.OverviewPayload;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -52,18 +54,22 @@ public class DeviceMenu extends AbstractContainerMenu {
     public static final int BUTTON_SECURITY_UP = 15;
     public static final int BUTTON_CHARGING = 20;
     public static final int CHARGING_FLAGS = 5;
+    public static final int BUTTON_AREA = 30;
+    public static final int AREA_BUTTONS = 24;
+    public static final int AREA_LARGE_STEP = 4;
     public static final int BUTTON_LINK = 100;
     private static final int[] LIMIT_STEPS = {1_000, 10_000, 100_000};
     private static final int REFRESH_TICKS = 20;
     private static final int TRANSFER = 0;
     private static final int ENERGY = 1;
     private static final int CAPACITY = 2;
+    private static final int TARGETS = 3;
 
     private final BlockPos pos;
     private final Player player;
     private final Level level;
-    private final long[] values = new long[3];
-    private final long[] cached = new long[3];
+    private final long[] values = new long[4];
+    private final long[] cached = new long[4];
     private List<NetworkEntry> networks;
     private List<DeviceEntry> devices = List.of();
     private List<MemberEntry> members = List.of();
@@ -166,6 +172,14 @@ public class DeviceMenu extends AbstractContainerMenu {
 
     public long capacity() {
         return values[CAPACITY];
+    }
+
+    public long targets() {
+        return values[TARGETS];
+    }
+
+    public static int areaButton(Direction direction, boolean up, boolean large) {
+        return BUTTON_AREA + direction.get3DDataValue() * 4 + (large ? 2 : 0) + (up ? 1 : 0);
     }
 
     public void createNetwork(String name, int color) {
@@ -381,7 +395,7 @@ public class DeviceMenu extends AbstractContainerMenu {
             for (BatteryBlockEntity battery : BatteryCluster.members(level, pos)) {
                 transfer += battery.getLastTransfer();
                 energy += battery.getEnergy();
-                capacity += BatteryBlockEntity.CAPACITY;
+                capacity += BatteryBlockEntity.capacity();
             }
             cached[TRANSFER] = transfer;
             cached[ENERGY] = energy;
@@ -397,6 +411,7 @@ public class DeviceMenu extends AbstractContainerMenu {
             }
         } else if (device != null) {
             cached[TRANSFER] = device.getLastTransfer();
+            cached[TARGETS] = device instanceof MastBlockEntity mast ? mast.getTargetCount() : 0;
         }
         super.broadcastChanges();
     }
@@ -454,6 +469,16 @@ public class DeviceMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_UNLINK && device instanceof CoreBlockEntity && managedNetwork() == null) {
             return false;
+        }
+        if (id >= BUTTON_AREA && id < BUTTON_AREA + AREA_BUTTONS) {
+            if (!(device instanceof MastBlockEntity mast)) {
+                return false;
+            }
+            int index = id - BUTTON_AREA;
+            Direction direction = Direction.from3DDataValue(index / 4);
+            int step = (index % 4 >= 2 ? AREA_LARGE_STEP : 1) * (index % 2 == 0 ? -1 : 1);
+            mast.setExtent(direction, mast.getExtent(direction) + step);
+            return true;
         }
         boolean changed = applyAction(level, device, id);
         if (changed && id == BUTTON_UNLINK) {

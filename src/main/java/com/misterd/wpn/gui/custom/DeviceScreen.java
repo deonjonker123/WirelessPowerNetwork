@@ -5,6 +5,8 @@ import com.misterd.wpn.block.WPNBlocks;
 import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
 import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
+import com.misterd.wpn.blockentity.custom.MastBlockEntity;
+import com.misterd.wpn.client.MastWireframeRenderer;
 import com.misterd.wpn.config.WPNConfig;
 import com.misterd.wpn.network.DeviceEntry;
 import com.misterd.wpn.network.MemberEntry;
@@ -26,6 +28,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -64,8 +67,14 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static final int TAB_DEVICES = 3;
     private static final int TAB_CHARGING = 4;
     private static final int TAB_MEMBERS = 5;
-    private static final int[] TAB_ICON_U = {20, 0, 40, 80, 120, 60};
-    private static final String[] TAB_KEYS = {"gui.wpn.tab.network", "gui.wpn.tab.settings", "gui.wpn.tab.overview", "gui.wpn.tab.devices", "gui.wpn.tab.charging", "gui.wpn.tab.members"};
+    private static final int TAB_AREA = 6;
+    private static final int[] TAB_ICON_U = {20, 0, 40, 80, 120, 60, 100};
+    private static final String[] TAB_KEYS = {"gui.wpn.tab.network", "gui.wpn.tab.settings", "gui.wpn.tab.overview", "gui.wpn.tab.devices", "gui.wpn.tab.charging", "gui.wpn.tab.members", "gui.wpn.tab.area"};
+    private static final int[] AREA_X = {8, 92};
+    private static final int[] AREA_Y = {19, 45, 71};
+    private static final int AREA_WIDTH = 76;
+    private static final int AREA_TOGGLE_Y = 88;
+    private static final String[] AREA_KEYS = {"gui.wpn.area.down", "gui.wpn.area.up", "gui.wpn.area.north", "gui.wpn.area.south", "gui.wpn.area.west", "gui.wpn.area.east"};
     private static final int TAB_INSET = 4;
     private static final int TAB_SIZE = 20;
     private static final int TAB_STEP = 22;
@@ -317,7 +326,10 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
 
     private int[] tabs() {
-        return isCore() ? new int[]{TAB_SETTINGS, TAB_OVERVIEW, TAB_DEVICES, TAB_MEMBERS, TAB_CHARGING} : new int[]{TAB_SETTINGS, TAB_NETWORK};
+        if (isCore()) {
+            return new int[]{TAB_SETTINGS, TAB_OVERVIEW, TAB_DEVICES, TAB_MEMBERS, TAB_CHARGING};
+        }
+        return menu.device() instanceof MastBlockEntity ? new int[]{TAB_SETTINGS, TAB_NETWORK, TAB_AREA} : new int[]{TAB_SETTINGS, TAB_NETWORK};
     }
 
     private void selectTab(int selected) {
@@ -386,6 +398,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 }
             }
             case TAB_MEMBERS -> drawMembers(graphics, mouseX, mouseY);
+            case TAB_AREA -> drawArea(graphics);
             case TAB_CHARGING -> {
                 if (gate(graphics)) {
                     drawCharging(graphics);
@@ -788,6 +801,77 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         graphics.text(font, rate, leftPos + CONTENT_RIGHT - font.width(rate), topPos + INFO_Y, TEXT, false);
     }
 
+    private void drawArea(GuiGraphicsExtractor graphics) {
+        if (!(menu.device() instanceof MastBlockEntity mast)) {
+            return;
+        }
+        if (!canUse()) {
+            drawNotice(graphics, "gui.wpn.device.no_access");
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            int index = direction.get3DDataValue();
+            drawCompactStepper(graphics, Component.translatable(AREA_KEYS[index]), AREA_X[index % 2], AREA_Y[index / 2], Component.literal(String.valueOf(mast.getExtent(direction))));
+        }
+        drawToggle(graphics, Component.translatable("gui.wpn.area.show"), AREA_TOGGLE_Y, MastWireframeRenderer.isActive(mast.getBlockPos()), true);
+        graphics.text(font, Component.translatable("gui.wpn.area.targets"), leftPos + STEPPER_LEFT, topPos + INFO_Y, DIM, false);
+        Component count = Component.translatable("gui.wpn.area.count", menu.targets(), WPNConfig.MAST_MAX_TARGETS.get());
+        graphics.text(font, count, leftPos + CONTENT_RIGHT - font.width(count), topPos + INFO_Y, TEXT, false);
+    }
+
+    private void drawCompactStepper(GuiGraphicsExtractor graphics, Component label, int x, int y, Component value) {
+        int fieldX = x + SMALL_SIZE + 2;
+        int fieldWidth = AREA_WIDTH - SMALL_SIZE * 2 - 4;
+        graphics.text(font, label, leftPos + x, topPos + y - LABEL_OFFSET, DIM, false);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + x, topPos + y, MINUS_U, SMALL_V, SMALL_SIZE, SMALL_SIZE, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + x + AREA_WIDTH - SMALL_SIZE, topPos + y, PLUS_U, SMALL_V, SMALL_SIZE, SMALL_SIZE, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + fieldX, topPos + y, STEPPER_FIELD_U, STEPPER_FIELD_V, fieldWidth - BUTTON_CAP, SMALL_SIZE, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS, leftPos + fieldX + fieldWidth - BUTTON_CAP, topPos + y, STEPPER_FIELD_U + STEPPER_FIELD_WIDTH - BUTTON_CAP, STEPPER_FIELD_V, BUTTON_CAP, SMALL_SIZE, 256, 256);
+        graphics.text(font, value, leftPos + fieldX + (fieldWidth - font.width(value)) / 2, topPos + y + 2, TEXT, false);
+    }
+
+    private boolean clickArea(double x, double y) {
+        if (!(menu.device() instanceof MastBlockEntity mast) || !canUse()) {
+            return false;
+        }
+        boolean large = minecraft != null && minecraft.hasShiftDown();
+        for (Direction direction : Direction.values()) {
+            int index = direction.get3DDataValue();
+            int areaX = AREA_X[index % 2];
+            int areaY = AREA_Y[index / 2];
+            if (isOver(x, y, areaX, areaY, SMALL_SIZE, SMALL_SIZE)) {
+                press(DeviceMenu.areaButton(direction, false, large));
+                return true;
+            }
+            if (isOver(x, y, areaX + AREA_WIDTH - SMALL_SIZE, areaY, SMALL_SIZE, SMALL_SIZE)) {
+                press(DeviceMenu.areaButton(direction, true, large));
+                return true;
+            }
+        }
+        if (toggleHit(x, y, AREA_TOGGLE_Y)) {
+            MastWireframeRenderer.toggle(mast.getBlockPos());
+            playClick();
+            return true;
+        }
+        return false;
+    }
+
+    private List<Component> areaTooltip(double x, double y) {
+        for (int index = 0; index < AREA_KEYS.length; index++) {
+            int areaX = AREA_X[index % 2];
+            int areaY = AREA_Y[index / 2];
+            boolean down = isOver(x, y, areaX, areaY, SMALL_SIZE, SMALL_SIZE);
+            boolean up = isOver(x, y, areaX + AREA_WIDTH - SMALL_SIZE, areaY, SMALL_SIZE, SMALL_SIZE);
+            if (down || up) {
+                String sign = up ? "+" : "-";
+                return List.of(
+                        Component.translatable("gui.wpn.stepper.click", sign + "1").withColor(TEXT),
+                        Component.translatable("gui.wpn.stepper.shift", sign + DeviceMenu.AREA_LARGE_STEP).withColor(DIM));
+            }
+        }
+        return List.of();
+    }
+
     private void drawLimit(GuiGraphicsExtractor graphics, int limit, boolean bypass) {
         Component value = bypass ? Component.translatable("gui.wpn.device.bypassed") : Component.translatable("gui.wpn.energy.rate", format(limit));
         drawStepper(graphics, Component.translatable("gui.wpn.device.limit"), LIMIT_Y, value);
@@ -862,6 +946,12 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 if (!stepper.isEmpty()) {
                     return stepper;
                 }
+            }
+        }
+        if (tab == TAB_AREA && canUse()) {
+            List<Component> area = areaTooltip(x, y);
+            if (!area.isEmpty()) {
+                return area;
             }
         }
         if (networkListView() && !unlockView() && !creating) {
@@ -984,6 +1074,14 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 lines.add(Component.translatable("gui.wpn.devices.buffer", format(entry.stored())).withColor(DIM));
             }
             case DeviceEntry.POINT -> lines.add(Component.translatable("gui.wpn.devices.output", format(entry.transfer())).withColor(GRAPH_OUT));
+            case DeviceEntry.MAST -> {
+                lines.add(Component.translatable("gui.wpn.devices.output", format(entry.transfer())).withColor(GRAPH_OUT));
+                lines.add(Component.translatable("gui.wpn.devices.targets", entry.stored()).withColor(DIM));
+                lines.add(Component.translatable("gui.wpn.devices.area",
+                        MastBlockEntity.unpackArea(entry.area(), Direction.DOWN), MastBlockEntity.unpackArea(entry.area(), Direction.UP),
+                        MastBlockEntity.unpackArea(entry.area(), Direction.NORTH), MastBlockEntity.unpackArea(entry.area(), Direction.SOUTH),
+                        MastBlockEntity.unpackArea(entry.area(), Direction.WEST), MastBlockEntity.unpackArea(entry.area(), Direction.EAST)).withColor(DIM));
+            }
             case DeviceEntry.BATTERY -> {
                 lines.add(Component.translatable("gui.wpn.devices.throughput", format(entry.transfer())).withColor(DIM));
                 lines.add(Component.translatable("gui.wpn.devices.stored", format(entry.stored())).withColor(DIM));
@@ -1021,6 +1119,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 case TAB_DEVICES -> canManage() && (editingEntry() != null ? clickEditor(x, y) : clickDevices(event.x(), event.y()));
                 case TAB_MEMBERS -> clickMembers(event.x(), event.y(), x, y);
                 case TAB_CHARGING -> canManage() && clickCharging(x, y);
+                case TAB_AREA -> clickArea(x, y);
                 default -> false;
             };
             if (handled) {
@@ -1441,6 +1540,7 @@ public class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             case DeviceEntry.CORE -> WPNBlocks.CORE.get();
             case DeviceEntry.PLUG -> WPNBlocks.PLUG.get();
             case DeviceEntry.BATTERY -> WPNBlocks.BATTERY.get();
+            case DeviceEntry.MAST -> WPNBlocks.MAST.get();
             default -> WPNBlocks.POINT.get();
         };
     }

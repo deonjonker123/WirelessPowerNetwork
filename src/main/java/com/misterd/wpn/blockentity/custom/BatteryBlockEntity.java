@@ -2,6 +2,7 @@ package com.misterd.wpn.blockentity.custom;
 
 import com.misterd.wpn.blockentity.WPNBlockEntities;
 import com.misterd.wpn.component.WPNDataComponents;
+import com.misterd.wpn.config.WPNConfig;
 import com.misterd.wpn.network.BatteryCluster;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentGetter;
@@ -14,7 +15,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class BatteryBlockEntity extends DeviceBlockEntity {
-    public static final long CAPACITY = 1_000_000;
     public static final long TRANSFER = 10_000;
 
     private long energy;
@@ -22,6 +22,10 @@ public class BatteryBlockEntity extends DeviceBlockEntity {
 
     public BatteryBlockEntity(BlockPos pos, BlockState state) {
         super(WPNBlockEntities.BATTERY.get(), pos, state);
+    }
+
+    public static long capacity() {
+        return WPNConfig.BATTERY_CAPACITY.get();
     }
 
     public long getEnergy() {
@@ -40,7 +44,7 @@ public class BatteryBlockEntity extends DeviceBlockEntity {
     }
 
     public long getReceivable() {
-        return Math.min(CAPACITY - energy, TRANSFER);
+        return Math.max(0, Math.min(capacity() - energy, TRANSFER));
     }
 
     public long drain(long amount) {
@@ -54,7 +58,7 @@ public class BatteryBlockEntity extends DeviceBlockEntity {
     }
 
     public void receive(long amount) {
-        long accepted = Math.min(amount, CAPACITY - energy);
+        long accepted = Math.min(amount, capacity() - energy);
         if (accepted > 0) {
             energy += accepted;
             addTransferred(accepted);

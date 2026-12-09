@@ -1,11 +1,7 @@
 package com.misterd.wpn.network;
 
 import com.misterd.wpn.WirelessPowerNetwork;
-import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
-import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
-import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
-import com.misterd.wpn.blockentity.custom.PlugBlockEntity;
-import com.misterd.wpn.blockentity.custom.PointBlockEntity;
+import com.misterd.wpn.blockentity.custom.*;
 import com.misterd.wpn.config.WPNConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -85,7 +81,7 @@ public class NetworkManager {
         long capacity = 0;
         for (DeviceBlockEntity device : DEVICES.getOrDefault(id, Set.of())) {
             if (device instanceof BatteryBlockEntity) {
-                capacity += BatteryBlockEntity.CAPACITY;
+                capacity += BatteryBlockEntity.capacity();
             }
         }
         return capacity;
@@ -107,7 +103,7 @@ public class NetworkManager {
                 BlockPos origin = battery.getClusterOrigin();
                 clusters.computeIfAbsent(GlobalPos.of(level.dimension(), origin != null ? origin : battery.getBlockPos()), key -> new ArrayList<>()).add(battery);
             } else {
-                long stored = device instanceof PlugBlockEntity plug ? plug.getBuffer() : 0;
+                long stored = device instanceof PlugBlockEntity plug ? plug.getBuffer() : device instanceof MastBlockEntity mast ? mast.getTargetCount() : 0;
                 entries.add(DeviceEntry.of(level.dimension(), device, 1, device.getLastTransfer(), stored));
             }
         }
@@ -173,7 +169,8 @@ public class NetworkManager {
 
     private static long[] tick(MinecraftServer server, WPNNetwork network, List<DeviceBlockEntity> devices) {
         List<PlugBlockEntity> plugs = new ArrayList<>();
-        List<PointBlockEntity> points = new ArrayList<>();
+        List<DeviceBlockEntity> outputs = new ArrayList<>();
+        List<MastBlockEntity> masts = new ArrayList<>();
         List<BatteryBlockEntity> batteries = new ArrayList<>();
         Level coreLevel = null;
         int cores = 0;
@@ -184,7 +181,10 @@ public class NetworkManager {
             } else if (device instanceof PlugBlockEntity plug) {
                 plugs.add(plug);
             } else if (device instanceof PointBlockEntity point) {
-                points.add(point);
+                outputs.add(point);
+            } else if (device instanceof MastBlockEntity mast) {
+                outputs.add(mast);
+                masts.add(mast);
             } else if (device instanceof BatteryBlockEntity battery) {
                 batteries.add(battery);
             }
@@ -195,11 +195,14 @@ public class NetworkManager {
             device.endTick();
             device.setOnline(online);
         }
+        for (MastBlockEntity mast : masts) {
+            mast.refresh(online);
+        }
         if (!online) {
             return new long[]{0, 0};
         }
         plugs.sort(BY_PRIORITY);
-        points.sort(BY_PRIORITY);
+        outputs.sort(BY_PRIORITY);
         batteries.sort(BY_PRIORITY);
         long available = 0;
         for (PlugBlockEntity plug : plugs) {
@@ -209,11 +212,11 @@ public class NetworkManager {
             available += battery.getExtractable();
         }
         long sent = 0;
-        for (PointBlockEntity point : points) {
+        for (DeviceBlockEntity output : outputs) {
             if (sent >= available) {
                 break;
             }
-            sent += point.push(available - sent);
+            sent += push(output, available - sent);
         }
         sent += charge(server, network, coreLevel, available - sent);
         long output = sent;
@@ -239,6 +242,16 @@ public class NetworkManager {
             }
         }
         return new long[]{input, output};
+    }
+
+    private static long push(DeviceBlockEntity device, long budget) {
+        if (device instanceof PointBlockEntity point) {
+            return point.push(budget);
+        }
+        if (device instanceof MastBlockEntity mast) {
+            return mast.push(budget);
+        }
+        return 0;
     }
 
     private static long charge(MinecraftServer server, WPNNetwork network, @Nullable Level coreLevel, long budget) {

@@ -50,7 +50,7 @@ public class WirelessPowerNetwork {
 
         @SubscribeEvent
         public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
-            event.register(List.of(new NetworkTintSource()), WPNBlocks.CORE.get(), WPNBlocks.BATTERY.get(), WPNBlocks.PLUG.get(), WPNBlocks.POINT.get());
+            event.register(List.of(new NetworkTintSource()), WPNBlocks.CORE.get(), WPNBlocks.BATTERY.get(), WPNBlocks.PLUG.get(), WPNBlocks.POINT.get(), WPNBlocks.MAST.get());
         }
 
         @SubscribeEvent

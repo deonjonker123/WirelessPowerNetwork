@@ -4,6 +4,7 @@ import com.misterd.wpn.WirelessPowerNetwork;
 import com.misterd.wpn.block.WPNBlocks;
 import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
 import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
+import com.misterd.wpn.blockentity.custom.MastBlockEntity;
 import com.misterd.wpn.blockentity.custom.PlugBlockEntity;
 import com.misterd.wpn.blockentity.custom.PointBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,6 +27,8 @@ public class WPNBlockEntities {
             () -> new BlockEntityType<>(PlugBlockEntity::new, WPNBlocks.PLUG.get()));
     public static final Supplier<BlockEntityType<PointBlockEntity>> POINT = BLOCK_ENTITIES.register("point",
             () -> new BlockEntityType<>(PointBlockEntity::new, WPNBlocks.POINT.get()));
+    public static final Supplier<BlockEntityType<MastBlockEntity>> MAST = BLOCK_ENTITIES.register("mast",
+            () -> new BlockEntityType<>(MastBlockEntity::new, WPNBlocks.MAST.get()));
 
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);

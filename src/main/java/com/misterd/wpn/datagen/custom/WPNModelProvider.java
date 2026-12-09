@@ -96,7 +96,7 @@ public class WPNModelProvider extends ModelProvider {
                         .select(DoubleBlockHalf.LOWER, true, lower)
                         .select(DoubleBlockHalf.UPPER, false, upper)
                         .select(DoubleBlockHalf.UPPER, true, active)));
-        blockModels.registerSimpleItemModel(block, location("mast_lower"));
+        tintedItem(blockModels, block, "mast_lower");
     }
 
     private static MultiVariant arm(String model, Direction direction) {

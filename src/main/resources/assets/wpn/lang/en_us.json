@@ -106,5 +106,17 @@
   "gui.wpn.device.throughput": "Throughput",
   "gui.wpn.device.no_access": "This device is on a network you can't use.",
   "gui.wpn.energy.rate": "%s FE/t",
-  "gui.wpn.energy.amount": "%s / %s FE"
+  "gui.wpn.energy.amount": "%s / %s FE",
+  "gui.wpn.tab.area": "Area",
+  "gui.wpn.area.down": "Down",
+  "gui.wpn.area.up": "Up",
+  "gui.wpn.area.north": "North",
+  "gui.wpn.area.south": "South",
+  "gui.wpn.area.west": "West",
+  "gui.wpn.area.east": "East",
+  "gui.wpn.area.show": "Show Area",
+  "gui.wpn.area.targets": "Targets",
+  "gui.wpn.area.count": "%s / %s",
+  "gui.wpn.devices.targets": "Targets: %s",
+  "gui.wpn.devices.area": "Area: D%s U%s N%s S%s W%s E%s"
 }

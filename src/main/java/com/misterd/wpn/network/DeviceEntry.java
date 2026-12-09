@@ -3,6 +3,7 @@ package com.misterd.wpn.network;
 import com.misterd.wpn.blockentity.custom.BatteryBlockEntity;
 import com.misterd.wpn.blockentity.custom.CoreBlockEntity;
 import com.misterd.wpn.blockentity.custom.DeviceBlockEntity;
+import com.misterd.wpn.blockentity.custom.MastBlockEntity;
 import com.misterd.wpn.blockentity.custom.PlugBlockEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -14,11 +15,12 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public record DeviceEntry(ResourceKey<Level> dimension, BlockPos pos, int type, int count, int priority, int limit, int maxLimit, boolean bypass, boolean chunkLoading, long transfer, long stored) {
+public record DeviceEntry(ResourceKey<Level> dimension, BlockPos pos, int type, int count, int priority, int limit, int maxLimit, boolean bypass, boolean chunkLoading, long transfer, long stored, long area) {
     public static final int CORE = 0;
     public static final int PLUG = 1;
     public static final int POINT = 2;
     public static final int BATTERY = 3;
+    public static final int MAST = 4;
 
     public static final StreamCodec<ByteBuf, ResourceKey<Level>> DIMENSION_CODEC = ResourceKey.streamCodec(Registries.DIMENSION);
 
@@ -34,6 +36,7 @@ public record DeviceEntry(ResourceKey<Level> dimension, BlockPos pos, int type, 
         ByteBufCodecs.BOOL.encode(buf, entry.chunkLoading());
         ByteBufCodecs.VAR_LONG.encode(buf, entry.transfer());
         ByteBufCodecs.VAR_LONG.encode(buf, entry.stored());
+        ByteBufCodecs.VAR_LONG.encode(buf, entry.area());
     }, buf -> new DeviceEntry(
             DIMENSION_CODEC.decode(buf),
             BlockPos.STREAM_CODEC.decode(buf),
@@ -44,6 +47,7 @@ public record DeviceEntry(ResourceKey<Level> dimension, BlockPos pos, int type, 
             ByteBufCodecs.VAR_INT.decode(buf),
             ByteBufCodecs.BOOL.decode(buf),
             ByteBufCodecs.BOOL.decode(buf),
+            ByteBufCodecs.VAR_LONG.decode(buf),
             ByteBufCodecs.VAR_LONG.decode(buf),
             ByteBufCodecs.VAR_LONG.decode(buf)));
 
@@ -59,11 +63,14 @@ public record DeviceEntry(ResourceKey<Level> dimension, BlockPos pos, int type, 
         if (device instanceof BatteryBlockEntity) {
             return BATTERY;
         }
+        if (device instanceof MastBlockEntity) {
+            return MAST;
+        }
         return POINT;
     }
 
     public static DeviceEntry of(ResourceKey<Level> dimension, DeviceBlockEntity device, int count, long transfer, long stored) {
-        return new DeviceEntry(dimension, device.getBlockPos(), typeOf(device), count, device.getPriority(), device.getLimit(), device.maxLimit(), device.isBypassLimit(), device.isChunkLoading(), transfer, stored);
+        return new DeviceEntry(dimension, device.getBlockPos(), typeOf(device), count, device.getPriority(), device.getLimit(), device.maxLimit(), device.isBypassLimit(), device.isChunkLoading(), transfer, stored, device instanceof MastBlockEntity mast ? mast.packedArea() : 0);
     }
 
     public boolean sameDevice(DeviceEntry other) {
