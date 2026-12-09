@@ -1,9 +1,11 @@
 {
   "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
     "particle": "wpn:block/arm",
     "arm": "wpn:block/arm",
-    "flange": "wpn:block/flange"
+    "flange": "wpn:block/flange",
+    "flange_overlay": "wpn:block/flange_overlay"
   },
   "elements": [
     {
@@ -26,6 +28,19 @@
         "west": {"texture": "#flange"},
         "up": {"texture": "#flange"},
         "down": {"texture": "#flange"}
+      }
+    },
+    {
+      "from": [4, 4, 0],
+      "to": [12, 12, 1],
+      "light_emission": 15,
+      "faces": {
+        "north": {"texture": "#flange_overlay", "cullface": "north", "tintindex": 0},
+        "south": {"texture": "#flange_overlay", "tintindex": 0},
+        "east": {"texture": "#flange_overlay", "tintindex": 0},
+        "west": {"texture": "#flange_overlay", "tintindex": 0},
+        "up": {"texture": "#flange_overlay", "tintindex": 0},
+        "down": {"texture": "#flange_overlay", "tintindex": 0}
       }
     }
   ]

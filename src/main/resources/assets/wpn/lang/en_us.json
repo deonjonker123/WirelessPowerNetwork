@@ -1,3 +1,16 @@
 {
+  "creativetab.wpn": "Wireless Power Network",
 
+  "block.wpn.core": "Core",
+  "block.wpn.battery": "Battery",
+  "block.wpn.plug": "Plug",
+  "block.wpn.point": "Point",
+  "block.wpn.mast": "Mast",
+  "block.wpn.magnetite_block": "Magnetite Block",
+
+  "item.wpn.ferrite_dust": "Ferrite Dust",
+  "item.wpn.charged_ferrite_dust": "Charged Ferrite Dust",
+  "item.wpn.ferrite_core": "Ferrite Core",
+  "item.wpn.static_charge": "Static Charge",
+  "item.wpn.configurator": "Configurator"
 }

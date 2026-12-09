@@ -1,0 +1,10 @@
+{
+  "values": [
+    "wpn:core",
+    "wpn:battery",
+    "wpn:plug",
+    "wpn:point",
+    "wpn:mast",
+    "wpn:magnetite_block"
+  ]
+}

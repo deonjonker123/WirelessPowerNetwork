@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "active=false,half=lower": {
+      "model": "wpn:block/mast_lower"
+    },
+    "active=false,half=upper": {
+      "model": "wpn:block/mast_upper"
+    },
+    "active=true,half=lower": {
+      "model": "wpn:block/mast_lower"
+    },
+    "active=true,half=upper": {
+      "model": "wpn:block/mast_upper_active"
+    }
+  }
+}
