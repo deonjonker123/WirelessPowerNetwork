@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "wpn:block/battery",
+    "frame": "wpn:block/battery_frame"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#frame", "cullface": "up"},
+        "north": {"texture": "#frame", "cullface": "north"}
+      }
+    }
+  ]
+}

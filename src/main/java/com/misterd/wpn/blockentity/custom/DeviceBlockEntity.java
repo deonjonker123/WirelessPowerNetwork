@@ -54,6 +54,7 @@ public abstract class DeviceBlockEntity extends BlockEntity {
             NetworkManager.add(this);
         }
         sync();
+        onLinked();
     }
 
     public void setOnline(boolean online) {
@@ -75,6 +76,9 @@ public abstract class DeviceBlockEntity extends BlockEntity {
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    protected void onLinked() {
     }
 
     @Override

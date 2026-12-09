@@ -22,6 +22,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 import java.util.List;
@@ -60,11 +61,19 @@ public class WPNModelProvider extends ModelProvider {
     }
 
     private void battery(BlockModelGenerators blockModels, Block block) {
-        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block)
-                .with(PropertyDispatch.initial(BatteryBlock.FORMED)
-                        .select(false, BlockModelGenerators.plainVariant(location("battery")))
-                        .select(true, BlockModelGenerators.plainVariant(location("battery_formed")))));
-        tintedItem(blockModels, block, "battery");
+        MultiPartGenerator generator = MultiPartGenerator.multiPart(block)
+                .with(BlockModelGenerators.plainVariant(location("battery")));
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BooleanProperty side = BatteryBlock.CONNECTIONS.get(direction);
+            generator.with(BlockModelGenerators.condition().term(BatteryBlock.CONNECTIONS.get(Direction.UP), false).term(side, false),
+                    arm("battery_edge", direction));
+            generator.with(BlockModelGenerators.condition().term(BatteryBlock.CONNECTIONS.get(Direction.DOWN), false).term(side, false),
+                    arm("battery_edge", direction.getOpposite()).with(BlockModelGenerators.X_ROT_180));
+            generator.with(BlockModelGenerators.condition().term(side, false).term(BatteryBlock.CONNECTIONS.get(direction.getCounterClockWise()), false),
+                    arm("battery_edge_vertical", direction));
+        }
+        blockModels.blockStateOutput.accept(generator);
+        tintedItem(blockModels, block, "battery_inventory");
     }
 
     private void connector(BlockModelGenerators blockModels, Block block, String name) {

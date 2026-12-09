@@ -48,6 +48,9 @@ public class NetworkManager {
         }
         NetworkData data = NetworkData.get(serverLevel.getServer());
         WPNNetwork network = data.get(device.getNetworkId());
+        if (network == null && device instanceof BatteryBlockEntity) {
+            network = data.get(BatteryCluster.neighborNetwork(level, pos));
+        }
         if (placer instanceof Player player) {
             if (network == null) {
                 network = device instanceof CoreBlockEntity ? data.create(player) : data.getSelected(player.getUUID());
@@ -87,6 +90,7 @@ public class NetworkManager {
                 batteries.add(battery);
             }
         }
+        BatteryCluster.balance(batteries);
         boolean online = cores == 1;
         for (DeviceBlockEntity device : devices) {
             device.setOnline(online);
