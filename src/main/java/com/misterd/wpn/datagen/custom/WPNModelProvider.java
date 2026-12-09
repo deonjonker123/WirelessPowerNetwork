@@ -5,6 +5,7 @@ import com.misterd.wpn.block.WPNBlocks;
 import com.misterd.wpn.block.custom.BatteryBlock;
 import com.misterd.wpn.block.custom.ConnectorBlock;
 import com.misterd.wpn.block.custom.MastBlock;
+import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.item.WPNItems;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -13,6 +14,7 @@ import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
 import net.minecraft.client.data.models.blockstates.PropertyDispatch;
+import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -54,7 +56,7 @@ public class WPNModelProvider extends ModelProvider {
 
     private void core(BlockModelGenerators blockModels, Block block) {
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block, BlockModelGenerators.plainVariant(location("core"))));
-        blockModels.registerSimpleItemModel(block, location("core"));
+        tintedItem(blockModels, block, "core");
     }
 
     private void battery(BlockModelGenerators blockModels, Block block) {
@@ -62,7 +64,7 @@ public class WPNModelProvider extends ModelProvider {
                 .with(PropertyDispatch.initial(BatteryBlock.FORMED)
                         .select(false, BlockModelGenerators.plainVariant(location("battery")))
                         .select(true, BlockModelGenerators.plainVariant(location("battery_formed")))));
-        blockModels.registerSimpleItemModel(block, location("battery"));
+        tintedItem(blockModels, block, "battery");
     }
 
     private void connector(BlockModelGenerators blockModels, Block block, String name) {
@@ -72,7 +74,7 @@ public class WPNModelProvider extends ModelProvider {
             generator.with(BlockModelGenerators.condition().term(ConnectorBlock.CONNECTIONS.get(direction), true), arm(name + "_arm", direction));
         }
         blockModels.blockStateOutput.accept(generator);
-        blockModels.registerSimpleItemModel(block, location(name + "_inventory"));
+        tintedItem(blockModels, block, name + "_inventory");
     }
 
     private void mast(BlockModelGenerators blockModels, Block block) {
@@ -101,5 +103,9 @@ public class WPNModelProvider extends ModelProvider {
 
     private static Identifier location(String name) {
         return Identifier.fromNamespaceAndPath(WirelessPowerNetwork.MODID, "block/" + name);
+    }
+
+    private void tintedItem(BlockModelGenerators blockModels, Block block, String model) {
+        blockModels.itemModelOutput.accept(block.asItem(), ItemModelUtils.tintedModel(location(model), new NetworkItemTint()));
     }
 }

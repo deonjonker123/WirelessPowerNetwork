@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": "wpn:ferrite_core",
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:lightning_rod",
+    "M": "wpn:magnetite_block",
+    "P": "wpn:point"
+  },
+  "pattern": [
+    " L ",
+    "FPF",
+    "IMI"
+  ],
+  "result": {
+    "id": "wpn:mast"
+  }
+}

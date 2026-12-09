@@ -11,6 +11,16 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "wpn:network",
+                "wpn:energy"
+              ],
+              "source": "block_entity"
+            }
+          ],
           "name": "wpn:point"
         }
       ],

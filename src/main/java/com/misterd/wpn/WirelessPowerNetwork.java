@@ -1,10 +1,15 @@
 package com.misterd.wpn;
 
 import com.misterd.wpn.block.WPNBlocks;
+import com.misterd.wpn.blockentity.WPNBlockEntities;
+import com.misterd.wpn.client.NetworkItemTint;
+import com.misterd.wpn.client.NetworkTintSource;
+import com.misterd.wpn.component.WPNDataComponents;
 import com.misterd.wpn.entity.WPNEntities;
 import com.misterd.wpn.item.WPNCreativeTab;
 import com.misterd.wpn.item.WPNItems;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -12,6 +17,9 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+
+import java.util.List;
 
 @Mod(WirelessPowerNetwork.MODID)
 public class WirelessPowerNetwork {
@@ -22,6 +30,8 @@ public class WirelessPowerNetwork {
         WPNBlocks.register(modEventBus);
         WPNEntities.register(modEventBus);
         WPNCreativeTab.register(modEventBus);
+        WPNDataComponents.register(modEventBus);
+        WPNBlockEntities.register(modEventBus);
     }
 
     @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
@@ -29,6 +39,15 @@ public class WirelessPowerNetwork {
         @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(WPNEntities.STATIC_CHARGE.get(), ThrownItemRenderer::new);
+        }
+        @SubscribeEvent
+        public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
+            event.register(List.of(new NetworkTintSource()), WPNBlocks.CORE.get(), WPNBlocks.BATTERY.get(), WPNBlocks.PLUG.get(), WPNBlocks.POINT.get());
+        }
+
+        @SubscribeEvent
+        public static void registerItemTints(RegisterColorHandlersEvent.ItemTintSources event) {
+            event.register(Identifier.fromNamespaceAndPath(MODID, "network"), NetworkItemTint.MAP_CODEC);
         }
     }
 }

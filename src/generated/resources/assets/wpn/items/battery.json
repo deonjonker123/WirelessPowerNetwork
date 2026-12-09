@@ -1,6 +1,11 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "wpn:block/battery"
+    "model": "wpn:block/battery",
+    "tints": [
+      {
+        "type": "wpn:network"
+      }
+    ]
   }
 }

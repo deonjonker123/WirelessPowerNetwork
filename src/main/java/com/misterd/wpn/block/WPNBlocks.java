@@ -1,10 +1,7 @@
 package com.misterd.wpn.block;
 
 import com.misterd.wpn.WirelessPowerNetwork;
-import com.misterd.wpn.block.custom.BatteryBlock;
-import com.misterd.wpn.block.custom.MastBlock;
-import com.misterd.wpn.block.custom.PlugBlock;
-import com.misterd.wpn.block.custom.PointBlock;
+import com.misterd.wpn.block.custom.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -22,8 +19,8 @@ import java.util.function.Function;
 public class WPNBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(WirelessPowerNetwork.MODID);
 
-    public static final DeferredBlock<Block> CORE = registerBlock("core",
-            id -> new Block(machine(id).noOcclusion()));
+    public static final DeferredBlock<CoreBlock> CORE = registerBlock("core",
+            id -> new CoreBlock(machine(id).noOcclusion()));
 
     public static final DeferredBlock<BatteryBlock> BATTERY = registerBlock("battery",
             id -> new BatteryBlock(machine(id)));

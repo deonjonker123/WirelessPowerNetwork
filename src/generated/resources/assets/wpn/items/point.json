@@ -1,6 +1,11 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "wpn:block/point_inventory"
+    "model": "wpn:block/point_inventory",
+    "tints": [
+      {
+        "type": "wpn:network"
+      }
+    ]
   }
 }

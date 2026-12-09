@@ -1,19 +1,19 @@
 package com.misterd.wpn.block.custom;
 
 import com.google.common.collect.ImmutableMap;
+import com.misterd.wpn.network.NetworkManager;
 import com.misterd.wpn.util.ShapeUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.PipeBlock;
-import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
-public abstract class ConnectorBlock extends Block {
+public abstract class ConnectorBlock extends Block implements EntityBlock {
     public static final Map<Direction, BooleanProperty> CONNECTIONS = PipeBlock.PROPERTY_BY_DIRECTION;
     private final Map<BlockState, VoxelShape> shapes;
 
@@ -68,6 +68,12 @@ public abstract class ConnectorBlock extends Block {
             state = state.setValue(CONNECTIONS.get(direction), connects(context.getLevel(), context.getClickedPos().relative(direction), direction));
         }
         return state;
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        NetworkManager.placed(level, pos, placer);
     }
 
     @Override

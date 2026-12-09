@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": "minecraft:iron_block",
+    "D": "wpn:charged_ferrite_dust",
+    "F": "wpn:ferrite_core"
+  },
+  "pattern": [
+    "FDF",
+    "DBD",
+    "FDF"
+  ],
+  "result": {
+    "id": "wpn:magnetite_block"
+  }
+}

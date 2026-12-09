@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_plug": {
+      "conditions": {
+        "items": [
+          {
+            "items": "wpn:plug"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "wpn:point"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_plug"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "wpn:point"
+    ]
+  }
+}

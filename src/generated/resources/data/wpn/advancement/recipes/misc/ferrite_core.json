@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_charged_ferrite_dust": {
+      "conditions": {
+        "items": [
+          {
+            "items": "wpn:charged_ferrite_dust"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "wpn:ferrite_core"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_charged_ferrite_dust"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "wpn:ferrite_core"
+    ]
+  }
+}

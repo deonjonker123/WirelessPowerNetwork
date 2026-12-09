@@ -14,5 +14,10 @@
   "item.wpn.static_charge": "Static Charge",
   "item.wpn.configurator": "Configurator",
 
-  "entity.wpn.static_charge": "Static Charge"
+  "entity.wpn.static_charge": "Static Charge",
+
+  "jei.wpn.drop_hammer": "Drop the Hammer",
+  "jei.wpn.drop_hammer.info": "Left-click the obsidian to drop it. Drop 1–8 blocks; 5+ gives ×2 dust. Magnetite sends the obsidian back up.",
+  "jei.wpn.lightning_charging": "Ride the Lightning",
+  "jei.wpn.lightning_charging.info": "Put a lightning rod on a full water cauldron. Strike it with a Static Charge, a Channeling trident in a storm, or natural lightning. Charges all dust in the cauldron."
 }
