@@ -5,6 +5,7 @@ import com.misterd.wpn.block.WPNBlocks;
 import com.misterd.wpn.block.custom.BatteryBlock;
 import com.misterd.wpn.block.custom.ConnectorBlock;
 import com.misterd.wpn.block.custom.MastBlock;
+import com.misterd.wpn.client.ChargeTint;
 import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.item.WPNItems;
 import net.minecraft.client.data.models.BlockModelGenerators;
@@ -15,7 +16,9 @@ import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
 import net.minecraft.client.data.models.blockstates.PropertyDispatch;
 import net.minecraft.client.data.models.model.ItemModelUtils;
+import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
+import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
@@ -48,11 +51,12 @@ public class WPNModelProvider extends ModelProvider {
         blockModels.createTrivialCube(WPNBlocks.MAGNETITE_BLOCK.get());
 
         List<Item> flatItems = List.of(
-                WPNItems.FERRITE_DUST.get(), WPNItems.CHARGED_FERRITE_DUST.get(), WPNItems.FERRITE_CORE.get(), WPNItems.STATIC_CHARGE.get());
+                WPNItems.FERRITE_DUST.get(), WPNItems.FERRITE_CORE.get(), WPNItems.STATIC_CHARGE.get());
         for (Item item : flatItems) {
             itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM);
         }
         itemModels.generateFlatItem(WPNItems.CONFIGURATOR.get(), ModelTemplates.FLAT_HANDHELD_ITEM);
+        chargedItem(itemModels, WPNItems.CHARGED_FERRITE_DUST.get());
     }
 
     private void core(BlockModelGenerators blockModels, Block block) {
@@ -116,5 +120,10 @@ public class WPNModelProvider extends ModelProvider {
 
     private void tintedItem(BlockModelGenerators blockModels, Block block, String model) {
         blockModels.itemModelOutput.accept(block.asItem(), ItemModelUtils.tintedModel(location(model), new NetworkItemTint()));
+    }
+
+    private void chargedItem(ItemModelGenerators itemModels, Item item) {
+        Identifier model = itemModels.generateLayeredItem(ModelLocationUtils.getModelLocation(item), TextureMapping.getItemTexture(item), TextureMapping.getItemTexture(item, "_glow"));
+        itemModels.itemModelOutput.accept(item, ItemModelUtils.tintedModel(model, ItemModelUtils.constantTint(-1), new ChargeTint()));
     }
 }

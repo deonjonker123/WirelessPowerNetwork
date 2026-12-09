@@ -2,6 +2,7 @@ package com.misterd.wpn;
 
 import com.misterd.wpn.block.WPNBlocks;
 import com.misterd.wpn.blockentity.WPNBlockEntities;
+import com.misterd.wpn.client.ChargeTint;
 import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.client.NetworkTintSource;
 import com.misterd.wpn.component.WPNDataComponents;
@@ -56,6 +57,7 @@ public class WirelessPowerNetwork {
         @SubscribeEvent
         public static void registerItemTints(RegisterColorHandlersEvent.ItemTintSources event) {
             event.register(Identifier.fromNamespaceAndPath(MODID, "network"), NetworkItemTint.MAP_CODEC);
+            event.register(Identifier.fromNamespaceAndPath(MODID, "charge"), ChargeTint.MAP_CODEC);
         }
 
         @SubscribeEvent

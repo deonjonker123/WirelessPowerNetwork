@@ -1,6 +1,11 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "wpn:block/mast_lower"
+    "model": "wpn:block/mast_lower",
+    "tints": [
+      {
+        "type": "wpn:network"
+      }
+    ]
   }
 }
