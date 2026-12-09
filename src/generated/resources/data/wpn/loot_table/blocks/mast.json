@@ -20,6 +20,15 @@
               }
             }
           ],
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "wpn:network"
+              ],
+              "source": "block_entity"
+            }
+          ],
           "name": "wpn:mast"
         }
       ],

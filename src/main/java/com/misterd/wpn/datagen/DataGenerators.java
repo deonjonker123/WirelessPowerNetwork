@@ -1,10 +1,7 @@
 package com.misterd.wpn.datagen;
 
 import com.misterd.wpn.WirelessPowerNetwork;
-import com.misterd.wpn.datagen.custom.WPNBlockTagProvider;
-import com.misterd.wpn.datagen.custom.WPNLootTableProvider;
-import com.misterd.wpn.datagen.custom.WPNModelProvider;
-import com.misterd.wpn.datagen.custom.WPNRecipeProvider;
+import com.misterd.wpn.datagen.custom.*;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -30,5 +27,6 @@ public class DataGenerators {
         generator.addProvider(true, new WPNBlockTagProvider(packOutput, lookupProvider));
         generator.addProvider(true, new WPNModelProvider(packOutput));
         generator.addProvider(true, new WPNRecipeProvider.Runner(packOutput, lookupProvider));
+        generator.addProvider(true, new WPNItemTagProvider(packOutput, lookupProvider));
     }
 }

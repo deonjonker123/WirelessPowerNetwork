@@ -15,7 +15,7 @@ public record ChargeTint() implements ItemTintSource {
     private static final int FLASH = 0xE8FBFF;
     private static final double PERIOD = 1400.0;
     private static final float MIN_BRIGHTNESS = 0.35F;
-    private static final long FLICKER_STEP = 85;
+    private static final long FLICKER_STEP = 95;
     private static final int FLICKER_THRESHOLD = 65;
 
     @Override
