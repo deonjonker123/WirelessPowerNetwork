@@ -5,6 +5,7 @@ import com.misterd.wpn.blockentity.WPNBlockEntities;
 import com.misterd.wpn.client.ChargeTint;
 import com.misterd.wpn.client.NetworkItemTint;
 import com.misterd.wpn.client.NetworkTintSource;
+import com.misterd.wpn.client.renderer.CoreBlockEntityRenderer;
 import com.misterd.wpn.component.WPNDataComponents;
 import com.misterd.wpn.config.WPNConfig;
 import com.misterd.wpn.entity.WPNEntities;
@@ -47,6 +48,7 @@ public class WirelessPowerNetwork {
         @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(WPNEntities.STATIC_CHARGE.get(), ThrownItemRenderer::new);
+            event.registerBlockEntityRenderer(WPNBlockEntities.CORE.get(), CoreBlockEntityRenderer::new);
         }
 
         @SubscribeEvent

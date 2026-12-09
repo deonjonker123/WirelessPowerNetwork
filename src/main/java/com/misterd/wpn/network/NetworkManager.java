@@ -172,12 +172,12 @@ public class NetworkManager {
         List<DeviceBlockEntity> outputs = new ArrayList<>();
         List<MastBlockEntity> masts = new ArrayList<>();
         List<BatteryBlockEntity> batteries = new ArrayList<>();
+        List<CoreBlockEntity> cores = new ArrayList<>();
         Level coreLevel = null;
-        int cores = 0;
         for (DeviceBlockEntity device : devices) {
-            if (device instanceof CoreBlockEntity) {
-                cores++;
-                coreLevel = device.getLevel();
+            if (device instanceof CoreBlockEntity core) {
+                cores.add(core);
+                coreLevel = core.getLevel();
             } else if (device instanceof PlugBlockEntity plug) {
                 plugs.add(plug);
             } else if (device instanceof PointBlockEntity point) {
@@ -190,7 +190,7 @@ public class NetworkManager {
             }
         }
         BatteryCluster.balance(batteries);
-        boolean online = cores == 1;
+        boolean online = cores.size() == 1;
         for (DeviceBlockEntity device : devices) {
             device.endTick();
             device.setOnline(online);
@@ -199,6 +199,7 @@ public class NetworkManager {
             mast.refresh(online);
         }
         if (!online) {
+            display(cores, batteries, false);
             return new long[]{0, 0};
         }
         plugs.sort(BY_PRIORITY);
@@ -241,7 +242,19 @@ public class NetworkManager {
                 room -= moved;
             }
         }
+        display(cores, batteries, input > 0 || output > 0);
         return new long[]{input, output};
+    }
+
+    private static void display(List<CoreBlockEntity> cores, List<BatteryBlockEntity> batteries, boolean moving) {
+        long stored = 0;
+        for (BatteryBlockEntity battery : batteries) {
+            stored += battery.getEnergy();
+        }
+        long capacity = batteries.size() * BatteryBlockEntity.capacity();
+        for (CoreBlockEntity core : cores) {
+            core.updateDisplay(stored, capacity, moving);
+        }
     }
 
     private static long push(DeviceBlockEntity device, long budget) {
